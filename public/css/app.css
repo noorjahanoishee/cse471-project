@@ -1,0 +1,43 @@
+/* Bracu Ride Share Custom Styles (Bootstrap 5 Companion) */
+:root {
+    --bracu-blue: #0d47a1;
+    --bracu-blue-light: #1976d2;
+    --bracu-bg: #f4f7fb;
+}
+
+body {
+    background-color: var(--bracu-bg);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+.navbar-bracu {
+    background: linear-gradient(135deg, #0a357a 0%, #1565c0 100%);
+}
+
+.card {
+    border: none;
+    border-radius: 0.75rem;
+    box-shadow: 0 2px 12px rgba(13, 71, 161, 0.06);
+}
+
+.card-header {
+    background-color: #ffffff;
+    border-bottom: 1px solid #edf1f7;
+    font-weight: 600;
+}
+
+.badge-nonprofit {
+    background-color: #e8f5e9;
+    color: #1b5e20;
+    border: 1px solid #a5d6a7;
+    font-weight: 600;
+}
+
+.privacy-masked {
+    font-size: 0.85rem;
+    color: #6c757d;
+    background: #f1f3f5;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.375rem;
+    display: inline-block;
+}

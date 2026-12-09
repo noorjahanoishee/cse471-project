@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Booking;
+use App\Models\PickupPoint;
+use App\Models\Ride;
+use App\Models\RouteDistance;
+use App\Models\User;
+use Illuminate\Http\Request;
+
+class DashboardController extends Controller
+{
+    public function index(Request $request)
+    {
+        return match ($request->user()->role) {
+            'admin' => redirect()->route('admin.dashboard'),
+            'driver' => redirect()->route('driver.dashboard'),
+            default => redirect()->route('rider.dashboard'),
+        };
+    }
+
+    public function riderDashboard(Request $request)
+    {
+        $user = $request->user();
+        $activeBookingsCount = Booking::where('rider_id', $user->id)
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->count();
+
+        $availableRides = Ride::with(['driver', 'vehicle', 'originPoint', 'destinationPoint'])
+            ->where('departure_time', '>', now())
+            ->where('status', 'open')
+            ->where('available_seats', '>', 0)
+            ->when($user->same_gender_only, function ($query) use ($user) {
+                $query->whereHas('driver', fn ($q) => $q->where('gender', $user->gender));
+            })
+            ->orderBy('departure_time')
+            ->take(6)
+            ->get();
+
+        return view('dashboards.rider', compact('user', 'activeBookingsCount', 'availableRides'));
+    }
+
+    public function driverDashboard(Request $request)
+    {
+        $user = $request->user()->load('vehicle');
+        $upcomingRides = Ride::with(['originPoint', 'destinationPoint', 'bookings.rider'])
+            ->where('driver_id', $user->id)
+            ->where('departure_time', '>', now())
+            ->orderBy('departure_time')
+            ->get();
+
+        $pendingRequestsCount = Booking::whereHas('ride', fn ($q) => $q->where('driver_id', $user->id))
+            ->where('status', 'pending')
+            ->count();
+
+        return view('dashboards.driver', compact('user', 'upcomingRides', 'pendingRequestsCount'));
+    }
+
+    public function adminDashboard()
+    {
+        $pendingDrivers = User::with('vehicle')
+            ->where('role', 'driver')
+            ->where('driver_status', 'pending')
+            ->latest()
+            ->get();
+
+        $allDrivers = User::with('vehicle')
+            ->where('role', 'driver')
+            ->latest()
+            ->get();
+
+        $stats = [
+            'total_users' => User::count(),
+            'pending_drivers' => $pendingDrivers->count(),
+            'approved_drivers' => User::where('role', 'driver')->where('driver_status', 'approved')->count(),
+            'pickup_points' => PickupPoint::count(),
+            'route_pairs' => RouteDistance::count(),
+            'active_rides' => Ride::where('departure_time', '>', now())->whereIn('status', ['open', 'full'])->count(),
+        ];
+
+        $pickupPoints = PickupPoint::orderBy('is_campus_gate')->orderBy('area')->get();
+        $routeDistances = RouteDistance::with(['fromPoint', 'toPoint'])->orderBy('distance_km')->get();
+
+        return view('dashboards.admin', compact('pendingDrivers', 'allDrivers', 'stats', 'pickupPoints', 'routeDistances'));
+    }
+}
