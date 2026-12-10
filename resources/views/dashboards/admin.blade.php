@@ -68,11 +68,41 @@
 <div class="row g-4">
     <div class="col-md-5">
         <div class="card p-3">
-            <h6 class="fw-bold mb-3">Add Predefined Pickup Point</h6>
+            <h6 class="fw-bold mb-3">Manage Areas</h6>
+            <form method="POST" action="{{ route('admin.areas.store') }}" class="d-flex gap-2 mb-3">
+                @csrf
+                <input type="text" name="name" class="form-control form-control-sm" placeholder="Area name" required maxlength="100">
+                <button class="btn btn-outline-primary btn-sm text-nowrap">Add area</button>
+            </form>
+            @forelse($areas as $area)
+                <div class="d-flex gap-2 align-items-center mb-2">
+                    <form method="POST" action="{{ route('admin.areas.update', $area) }}" class="d-flex gap-2 flex-grow-1">
+                        @csrf @method('PUT')
+                        <input type="text" name="name" value="{{ $area->name }}" class="form-control form-control-sm" required maxlength="100" aria-label="Area name">
+                        <button class="btn btn-outline-secondary btn-sm">Save</button>
+                    </form>
+                    <form method="POST" action="{{ route('admin.areas.destroy', $area) }}" onsubmit="return confirm('Delete this area? It must have no pickup points.')">
+                        @csrf @method('DELETE')
+                        <button class="btn btn-outline-danger btn-sm" aria-label="Delete {{ $area->name }}">Delete</button>
+                    </form>
+                </div>
+            @empty
+                <p class="small text-muted">No areas configured yet.</p>
+            @endforelse
+
+            <hr>
+            <h6 class="fw-bold mb-3">Add Approved Pickup Point</h6>
             <form method="POST" action="{{ route('admin.pickup-points.store') }}">
                 @csrf
                 <div class="mb-2"><input type="text" name="name" class="form-control form-control-sm" placeholder="Point Name (e.g., Rampura Bridge)" required></div>
-                <div class="mb-2"><input type="text" name="area" class="form-control form-control-sm" placeholder="Area (e.g., Rampura)" required></div>
+                <div class="mb-2">
+                    <select name="area_id" class="form-select form-select-sm" required>
+                        <option value="">Select area</option>
+                        @foreach($areas as $area)
+                            <option value="{{ $area->id }}">{{ $area->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 <div class="mb-2"><input type="text" name="landmark" class="form-control form-control-sm" placeholder="Nearby Landmark"></div>
                 <div class="form-check mb-3">
                     <input type="checkbox" name="is_campus_gate" value="1" class="form-check-input" id="is_gate">
@@ -80,6 +110,29 @@
                 </div>
                 <button class="btn btn-primary btn-sm w-100">Add Pickup Point</button>
             </form>
+
+            <hr>
+            <h6 class="fw-bold mb-3">Approved Pickup Points</h6>
+            @forelse($pickupPoints as $point)
+                <div class="border-bottom py-2">
+                    <form method="POST" action="{{ route('admin.pickup-points.update', $point) }}" class="row g-2 align-items-end">
+                        @csrf @method('PUT')
+                        <div class="col-6"><label class="form-label small mb-1">Name</label><input name="name" value="{{ $point->name }}" class="form-control form-control-sm" required></div>
+                        <div class="col-6"><label class="form-label small mb-1">Area</label><select name="area_id" class="form-select form-select-sm" required>@foreach($areas as $area)<option value="{{ $area->id }}" @selected($point->area_id === $area->id)>{{ $area->name }}</option>@endforeach</select></div>
+                        <div class="col-7"><label class="form-label small mb-1">Nearby landmark</label><input name="landmark" value="{{ $point->landmark }}" class="form-control form-control-sm"></div>
+                        <div class="col-5 d-flex align-items-center justify-content-between gap-2">
+                            <div class="form-check"><input type="checkbox" name="is_campus_gate" value="1" class="form-check-input" id="gate-{{ $point->id }}" @checked($point->is_campus_gate)><label class="form-check-label small" for="gate-{{ $point->id }}">Campus gate</label></div>
+                            <button class="btn btn-outline-secondary btn-sm">Save</button>
+                        </div>
+                    </form>
+                    <form method="POST" action="{{ route('admin.pickup-points.destroy', $point) }}" class="mt-1" onsubmit="return confirm('Delete this pickup point?')">
+                        @csrf @method('DELETE')
+                        <button class="btn btn-link btn-sm text-danger p-0">Delete point</button>
+                    </form>
+                </div>
+            @empty
+                <p class="small text-muted">No pickup points configured yet.</p>
+            @endforelse
         </div>
     </div>
 

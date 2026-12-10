@@ -87,6 +87,42 @@ class User extends Authenticatable
         return $this->hasMany(SystemNotification::class)->latest();
     }
 
+    public function paymentMethod()
+    {
+        return $this->hasOne(UserPaymentMethod::class);
+    }
+
+    public function fareLedgersAsDriver()
+    {
+        return $this->hasMany(FareLedger::class, 'driver_id');
+    }
+
+    public function fareLedgersAsRider()
+    {
+        return $this->hasMany(FareLedger::class, 'rider_id');
+    }
+
+    public function canViewPaymentDetailsOf(User $other): bool
+    {
+        if ($this->id === $other->id) {
+            return true;
+        }
+
+        $asRider = Booking::where('rider_id', $this->id)
+            ->whereIn('status', ['confirmed', 'completed'])
+            ->whereHas('ride', fn ($query) => $query->where('driver_id', $other->id))
+            ->exists();
+
+        if ($asRider) {
+            return true;
+        }
+
+        return Booking::where('rider_id', $other->id)
+            ->whereIn('status', ['confirmed', 'completed'])
+            ->whereHas('ride', fn ($query) => $query->where('driver_id', $this->id))
+            ->exists();
+    }
+
     /**
      * Module 1 Feature 2 Privacy Check:
      * Personal & contact info is visible ONLY to self, admin, or users sharing an ACTIVE booking (pending/confirmed).

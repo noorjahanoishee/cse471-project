@@ -45,6 +45,14 @@
                     <span class="badge bg-info text-dark">{{ $ride->available_seats }} seat(s) left</span>
                     <form method="POST" action="{{ route('rides.book', $ride) }}">
                         @csrf
+                        <label class="form-label small mb-1" for="dashboard-pickup-{{ $ride->id }}">Pickup point</label>
+                        <select class="form-select form-select-sm mb-2" name="pickup_point_id" id="dashboard-pickup-{{ $ride->id }}" required>
+                            @forelse($ride->stops as $stop)
+                                <option value="{{ $stop->pickup_point_id }}">{{ $stop->pickupPoint->display_label }}</option>
+                            @empty
+                                <option value="{{ $ride->origin_point_id }}">{{ $ride->originPoint->display_label }}</option>
+                            @endforelse
+                        </select>
                         <button class="btn btn-primary btn-sm">Request Seat</button>
                     </form>
                 </div>

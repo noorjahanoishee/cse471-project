@@ -45,6 +45,15 @@
                         <span class="badge bg-info text-dark ms-1">Same-Gender Only</span>
                     @endif
                 </div>
+                @if($ride->stops->isNotEmpty())
+                    <div class="small mb-2"><strong>Ordered pickup stops:</strong>
+                        <ol class="mb-0 ps-3">
+                            @foreach($ride->stops as $stop)
+                                <li>{{ $stop->pickupPoint->display_label }}</li>
+                            @endforeach
+                        </ol>
+                    </div>
+                @endif
                 <div class="small mb-2">
                     <strong>Driver:</strong> {{ $ride->driver->name }}
                     @if($user->canViewContactOf($ride->driver))
@@ -56,16 +65,26 @@
                     <strong>Vehicle:</strong> {{ $ride->vehicle_summary }}
                 </div>
                 <div class="p-2 bg-light rounded small mb-3">
-                    Fuel ({{ $ride->fuel_efficiency_snapshot }} km/unit): <strong>৳{{ number_format($ride->estimated_fuel_cost, 2) }}</strong> +
-                    Toll: <strong>৳{{ number_format($ride->toll_cost, 2) }}</strong> =
-                    Total <strong>৳{{ number_format($ride->total_non_profit_cost, 2) }}</strong><br>
-                    Estimated Share if you join: <strong class="text-success">৳{{ number_format($ride->currentPerSeatCost(1), 2) }}</strong>
+                    @if($ride->fare_method === 'driver_price')
+                        Driver-defined price per seat: <strong class="text-success">৳{{ number_format($ride->price_per_seat, 2) }}</strong>
+                    @else
+                        Equal split: Fuel <strong>৳{{ number_format($ride->estimated_fuel_cost, 2) }}</strong> + toll <strong>৳{{ number_format($ride->toll_cost, 2) }}</strong> = <strong>৳{{ number_format($ride->total_non_profit_cost, 2) }}</strong><br>
+                        Estimated share if you join: <strong class="text-success">৳{{ number_format($ride->currentPerSeatCost(1), 2) }}</strong>
+                    @endif
                 </div>
                 <div class="d-flex justify-content-between align-items-center mt-auto">
                     <span class="badge bg-primary">{{ $ride->available_seats }} / {{ $ride->total_seats }} seats open</span>
                     @if($user->isRider())
                         <form method="POST" action="{{ route('rides.book', $ride) }}">
                             @csrf
+                            <label class="form-label small mb-1" for="pickup-{{ $ride->id }}">Pickup point</label>
+                            <select class="form-select form-select-sm mb-2" name="pickup_point_id" id="pickup-{{ $ride->id }}" required>
+                                @forelse($ride->stops as $stop)
+                                    <option value="{{ $stop->pickup_point_id }}">{{ $stop->pickupPoint->display_label }}</option>
+                                @empty
+                                    <option value="{{ $ride->origin_point_id }}">{{ $ride->originPoint->display_label }}</option>
+                                @endforelse
+                            </select>
                             <button class="btn btn-primary btn-sm">Request Seat</button>
                         </form>
                     @endif

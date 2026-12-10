@@ -40,6 +40,9 @@
                                 <i class="bi bi-telephone-fill me-1"></i>{{ $counterparty->phone }} •
                                 <i class="bi bi-envelope-fill ms-1 me-1"></i>{{ $counterparty->email }}
                             </div>
+                            @if(in_array($booking->status, ['confirmed', 'completed'], true) && $user->canViewPaymentDetailsOf($counterparty) && $counterparty->paymentMethod)
+                                <div class="small text-muted mt-1">Reimbursement: {{ ucfirst(str_replace('_', ' ', $counterparty->paymentMethod->method)) }}@if($counterparty->paymentMethod->wallet_identifier) · {{ $counterparty->paymentMethod->wallet_identifier }}@endif</div>
+                            @endif
                         </td>
                         <td>
                             <div>{{ $booking->distance_km }} km • <strong class="text-success">৳{{ number_format($booking->calculated_fare_share, 2) }}</strong></div>
@@ -63,19 +66,20 @@
                                         <input type="hidden" name="status" value="declined">
                                         <button class="btn btn-outline-danger btn-sm">Decline</button>
                                     </form>
-                                @elseif($user->isDriver() && $booking->status === 'confirmed')
-                                    <form method="POST" action="{{ route('bookings.status', $booking) }}">
-                                        @csrf @method('PATCH')
-                                        <input type="hidden" name="status" value="completed">
-                                        <button class="btn btn-primary btn-sm">Mark Completed</button>
+                                @elseif($user->isDriver() && $booking->status === 'confirmed' && $booking->ride->departure_time->lte(now()))
+                                    <form method="POST" action="{{ route('rides.complete', $booking->ride) }}" onsubmit="return confirm('Complete the ride and create its fare ledger?')">
+                                        @csrf
+                                        <button class="btn btn-primary btn-sm">Complete ride</button>
                                     </form>
                                 @endif
 
-                                <form method="POST" action="{{ route('bookings.status', $booking) }}">
-                                    @csrf @method('PATCH')
-                                    <input type="hidden" name="status" value="cancelled">
-                                    <button class="btn btn-outline-secondary btn-sm">Cancel</button>
-                                </form>
+                                @if(!$user->isDriver() && $booking->ride->departure_time->gt(now()->addMinutes(config('rides.cancellation_cutoff_minutes', 120))))
+                                    <form method="POST" action="{{ route('bookings.status', $booking) }}" onsubmit="return confirm('Cancel this booking?')">
+                                        @csrf @method('PATCH')
+                                        <input type="hidden" name="status" value="cancelled">
+                                        <button class="btn btn-outline-secondary btn-sm">Cancel</button>
+                                    </form>
+                                @endif
                             </div>
                         </td>
                     </tr>
@@ -112,7 +116,12 @@
                             <div class="fw-semibold">{{ $booking->ride->originPoint->name }} → {{ $booking->ride->destinationPoint->name }}</div>
                             <div class="small text-muted">{{ $booking->ride->departure_time->format('d M Y, h:i A') }}</div>
                         </td>
-                        <td>{{ $counterparty->name }}</td>
+                        <td>
+                            {{ $counterparty->name }}
+                            @if($booking->status === 'completed' && $user->canViewPaymentDetailsOf($counterparty) && $counterparty->paymentMethod)
+                                <div class="small text-muted">Reimbursement: {{ ucfirst(str_replace('_', ' ', $counterparty->paymentMethod->method)) }}@if($counterparty->paymentMethod->wallet_identifier) · {{ $counterparty->paymentMethod->wallet_identifier }}@endif</div>
+                            @endif
+                        </td>
                         <td>
                             @if($canSee)
                                 <span class="small text-muted">{{ $counterparty->phone }} (Active on another ride)</span>

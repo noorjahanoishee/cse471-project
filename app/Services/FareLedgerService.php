@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\FareLedger;
+use App\Models\Ride;
+
+class FareLedgerService
+{
+    public function recordCompletedRide(Ride $ride): int
+    {
+        $bookings = $ride->bookings()->where('status', 'completed')->orderBy('id')->get();
+        $totalSeats = (int) $bookings->sum('seats_booked');
+        if ($totalSeats === 0) {
+            return 0;
+        }
+
+        $totalFare = $ride->fare_method === 'driver_price'
+            ? round((float) $ride->price_per_seat * $totalSeats, 2)
+            : round((float) $ride->total_non_profit_cost, 2);
+        $allocated = 0.0;
+        $created = 0;
+
+        foreach ($bookings as $index => $booking) {
+            $isLast = $index === $bookings->count() - 1;
+            $amount = $ride->fare_method === 'driver_price'
+                ? round((float) $ride->price_per_seat * $booking->seats_booked, 2)
+                : ($isLast
+                    ? round($totalFare - $allocated, 2)
+                    : round($totalFare * $booking->seats_booked / $totalSeats, 2));
+            $allocated += $amount;
+
+            $ledger = FareLedger::firstOrCreate(
+                ['booking_id' => $booking->id],
+                [
+                    'ride_id' => $ride->id,
+                    'driver_id' => $ride->driver_id,
+                    'rider_id' => $booking->rider_id,
+                    'total_fare' => $totalFare,
+                    'individual_amount' => $amount,
+                    'owed_by_user_id' => $booking->rider_id,
+                    'owed_to_user_id' => $ride->driver_id,
+                    'payment_status' => 'pending',
+                ]
+            );
+            $created += (int) $ledger->wasRecentlyCreated;
+        }
+
+        return $created;
+    }
+}

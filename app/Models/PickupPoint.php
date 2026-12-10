@@ -8,6 +8,7 @@ class PickupPoint extends Model
 {
     protected $fillable = [
         'name',
+        'area_id',
         'area',
         'landmark',
         'is_campus_gate',
@@ -22,6 +23,16 @@ class PickupPoint extends Model
 
     public function getDisplayLabelAttribute(): string
     {
-        return "{$this->name} ({$this->area})";
+        return "{$this->name} (" . ($this->areaRecord?->name ?? $this->area) . ')';
+    }
+
+    public function areaRecord()
+    {
+        return $this->belongsTo(Area::class, 'area_id');
+    }
+
+    public function rideStops()
+    {
+        return $this->hasMany(RideStop::class);
     }
 }

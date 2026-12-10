@@ -31,6 +31,11 @@ class Booking extends Model
         return $this->belongsTo(PickupPoint::class, 'pickup_point_id');
     }
 
+    public function fareLedger()
+    {
+        return $this->hasOne(FareLedger::class);
+    }
+
     public function isActive(): bool
     {
         return in_array($this->status, ['pending', 'confirmed'], true);

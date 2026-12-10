@@ -53,6 +53,16 @@ class FareCalculatorService
     public function recalculateRideBookingShares(Ride $ride): void
     {
         $activeBookings = $ride->bookings()->whereIn('status', ['pending', 'confirmed'])->get();
+        if ($ride->fare_method === 'driver_price') {
+            foreach ($activeBookings as $booking) {
+                $booking->update([
+                    'calculated_fare_share' => round((float) $ride->price_per_seat * $booking->seats_booked, 2),
+                ]);
+            }
+
+            return;
+        }
+
         $totalBookedSeats = (int) $activeBookings->sum('seats_booked');
 
         if ($totalBookedSeats <= 0) {

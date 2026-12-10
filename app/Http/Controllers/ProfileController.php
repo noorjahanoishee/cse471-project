@@ -11,7 +11,7 @@ class ProfileController extends Controller
 {
     public function edit(Request $request)
     {
-        $user = $request->user()->load('vehicle');
+        $user = $request->user()->load(['vehicle', 'paymentMethod']);
 
         return view('profile.edit', [
             'user' => $user,
@@ -40,6 +40,25 @@ class ProfileController extends Controller
         ]);
 
         return back()->with('success', 'Personal details and ride preferences updated.');
+    }
+
+    public function updatePaymentMethod(Request $request)
+    {
+        $validated = $request->validate([
+            'method' => ['required', 'in:bkash,nagad,cash_on_hand'],
+            'wallet_identifier' => ['nullable', 'required_if:method,bkash,nagad', 'string', 'max:20', 'regex:/^(?:\+?88)?01[3-9]\d{8}$/'],
+        ]);
+
+        $walletIdentifier = in_array($validated['method'], ['bkash', 'nagad'], true)
+            ? preg_replace('/[\s()-]/', '', $validated['wallet_identifier'])
+            : null;
+
+        $request->user()->paymentMethod()->updateOrCreate([], [
+            'method' => $validated['method'],
+            'wallet_identifier' => $walletIdentifier,
+        ]);
+
+        return back()->with('success', 'Preferred reimbursement method saved.');
     }
 
     public function updateVehicle(Request $request, FareCalculatorService $fareCalculator)

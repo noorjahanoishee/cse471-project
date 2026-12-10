@@ -8,6 +8,8 @@ class Ride extends Model
 {
     protected $fillable = [
         'driver_id',
+        'schedule_id',
+        'schedule_date',
         'vehicle_id',
         'origin_point_id',
         'destination_point_id',
@@ -15,6 +17,8 @@ class Ride extends Model
         'total_seats',
         'available_seats',
         'same_gender_only',
+        'fare_method',
+        'price_per_seat',
         'distance_km',
         'fuel_efficiency_snapshot',
         'fuel_price_snapshot',
@@ -23,6 +27,7 @@ class Ride extends Model
         'total_non_profit_cost',
         'vehicle_summary',
         'status',
+        'reminder_sent_at',
     ];
 
     protected function casts(): array
@@ -30,6 +35,8 @@ class Ride extends Model
         return [
             'departure_time' => 'datetime',
             'same_gender_only' => 'boolean',
+            'schedule_date' => 'date',
+            'reminder_sent_at' => 'datetime',
         ];
     }
 
@@ -58,6 +65,16 @@ class Ride extends Model
         return $this->hasMany(Booking::class);
     }
 
+    public function schedule()
+    {
+        return $this->belongsTo(RideSchedule::class, 'schedule_id');
+    }
+
+    public function stops()
+    {
+        return $this->hasMany(RideStop::class)->orderBy('stop_order');
+    }
+
     public function activeBookings()
     {
         return $this->hasMany(Booking::class)->whereIn('status', ['pending', 'confirmed']);
@@ -68,6 +85,10 @@ class Ride extends Model
      */
     public function currentPerSeatCost(int $additionalSeats = 0): float
     {
+        if ($this->fare_method === 'driver_price') {
+            return round((float) $this->price_per_seat, 2);
+        }
+
         $bookedSeats = (int) $this->bookings()->whereIn('status', ['pending', 'confirmed'])->sum('seats_booked');
         $divisor = max(1, $bookedSeats + $additionalSeats);
         return round((float) $this->total_non_profit_cost / $divisor, 2);

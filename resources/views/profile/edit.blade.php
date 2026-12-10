@@ -59,6 +59,29 @@
         </div>
     </div>
 
+    <div class="col-lg-6">
+        <div class="card p-4">
+            <h5 class="fw-bold text-primary mb-3"><i class="bi bi-wallet2 me-2"></i>Preferred reimbursement method</h5>
+            <form method="POST" action="{{ route('profile.payment-method.update') }}" id="payment-method-form">
+                @csrf @method('PUT')
+                <div class="mb-3">
+                    <label class="form-label" for="payment-method">Method</label>
+                    <select class="form-select" name="method" id="payment-method" required>
+                        <option value="cash_on_hand" @selected(old('method', $user->paymentMethod->method ?? 'cash_on_hand') === 'cash_on_hand')>Cash on Hand</option>
+                        <option value="bkash" @selected(old('method', $user->paymentMethod->method ?? '') === 'bkash')>bKash</option>
+                        <option value="nagad" @selected(old('method', $user->paymentMethod->method ?? '') === 'nagad')>Nagad</option>
+                    </select>
+                </div>
+                <div class="mb-3" id="wallet-identifier-field">
+                    <label class="form-label" for="wallet-identifier">Wallet mobile number</label>
+                    <input class="form-control" type="tel" name="wallet_identifier" id="wallet-identifier" inputmode="tel" autocomplete="tel" pattern="(\+?88)?01[3-9][0-9]{8}" maxlength="20" value="{{ old('wallet_identifier', $user->paymentMethod->wallet_identifier ?? '') }}" placeholder="01XXXXXXXXX">
+                </div>
+                <p class="small text-muted">Only your confirmed or completed ride participants can see the reimbursement contact. Never enter a wallet PIN, password, or OTP.</p>
+                <button class="btn btn-primary">Save payment preference</button>
+            </form>
+        </div>
+    </div>
+
     {{-- Vehicle & Base Fuel Efficiency Profile (Drivers Only) --}}
     <div class="col-lg-6">
         @if($user->isDriver())
@@ -133,6 +156,17 @@
 
 @push('scripts')
 <script>
+const paymentMethod = document.getElementById('payment-method');
+const walletIdentifierField = document.getElementById('wallet-identifier-field');
+const walletIdentifier = document.getElementById('wallet-identifier');
+function updateWalletField() {
+    const walletSelected = paymentMethod.value === 'bkash' || paymentMethod.value === 'nagad';
+    walletIdentifierField.classList.toggle('d-none', !walletSelected);
+    walletIdentifier.required = walletSelected;
+}
+paymentMethod.addEventListener('change', updateWalletField);
+updateWalletField();
+
 const ft = document.getElementById('veh_fuel_type');
 const fp = document.getElementById('veh_fuel_price');
 if (ft && fp) {

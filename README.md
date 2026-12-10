@@ -50,3 +50,13 @@ Implements the **Common Workflows**, **Module 1 Feature 2 (User Profile & Vehicl
 - **Common Workflow 2:** Role-based access control (`role:admin`, `role:driver`, `role:rider`, `driver.approved`), Admin Driver Application Review (Approve/Reject with System Notifications), Predefined Pickup Points & Route Distance management.
 - **Module 1 Feature 2:** Profile editing (name, phone, home area, gender, same-gender-only preference), Driver Vehicle Management (type, plate number, seat capacity, color, fuel profile) with **immediate sync to future rides**, Unified Current & Past Bookings view, and **Active-Booking-Only Contact Privacy** (phone/email hidden unless an active pending/confirmed booking exists).
 - **Module 2 Feature 2:** Vehicle Base Fuel Efficiency Profile (fuel type, km/L, BDT/unit), Predefined Pickup/Drop-off Distance Matrix (no GPS), Automatic Non-Profit Distance-Based Fare Estimator & Cost-Split Calculator (fuel charge + tolls divided evenly across passengers with 0% driver profit), integrated into both the standalone calculator and live Ride Posting / Booking pages.
+- **M2-5 Notifications:** Database-backed in-system notifications for booking and ride events. Standard notifications expire after 7 days; important driver-cancellation notices expire after 30 days and cannot be cleared until acknowledged. Notifications are shown on the next page load; no real-time push delivery is claimed.
+
+## Notification Scheduler
+For automatic departure reminders and notification cleanup, run Laravel's scheduler from cron once per minute or keep the local scheduler running:
+
+```bash
+php artisan schedule:work
+```
+
+Departure reminders are sent once to the driver and confirmed riders within 60 minutes of departure. Cleared and expired notification rows are removed by the daily cleanup task. Expiry durations and reminder lead time are configurable in `config/rides.php`.

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
+use App\Models\Area;
 use App\Models\PickupPoint;
 use App\Models\Ride;
 use App\Models\RouteDistance;
@@ -27,7 +28,7 @@ class DashboardController extends Controller
             ->whereIn('status', ['pending', 'confirmed'])
             ->count();
 
-        $availableRides = Ride::with(['driver', 'vehicle', 'originPoint', 'destinationPoint'])
+        $availableRides = Ride::with(['driver', 'vehicle', 'originPoint', 'destinationPoint', 'stops.pickupPoint'])
             ->where('departure_time', '>', now())
             ->where('status', 'open')
             ->where('available_seats', '>', 0)
@@ -44,17 +45,18 @@ class DashboardController extends Controller
     public function driverDashboard(Request $request)
     {
         $user = $request->user()->load('vehicle');
-        $upcomingRides = Ride::with(['originPoint', 'destinationPoint', 'bookings.rider'])
+        $upcomingRides = Ride::with(['originPoint', 'destinationPoint', 'stops.pickupPoint', 'bookings.rider'])
             ->where('driver_id', $user->id)
-            ->where('departure_time', '>', now())
+            ->whereIn('status', ['open', 'full'])
             ->orderBy('departure_time')
             ->get();
+        $pickupPoints = PickupPoint::where('is_campus_gate', false)->orderBy('area')->orderBy('name')->get();
 
         $pendingRequestsCount = Booking::whereHas('ride', fn ($q) => $q->where('driver_id', $user->id))
             ->where('status', 'pending')
             ->count();
 
-        return view('dashboards.driver', compact('user', 'upcomingRides', 'pendingRequestsCount'));
+        return view('dashboards.driver', compact('user', 'upcomingRides', 'pendingRequestsCount', 'pickupPoints'));
     }
 
     public function adminDashboard()
@@ -79,9 +81,10 @@ class DashboardController extends Controller
             'active_rides' => Ride::where('departure_time', '>', now())->whereIn('status', ['open', 'full'])->count(),
         ];
 
-        $pickupPoints = PickupPoint::orderBy('is_campus_gate')->orderBy('area')->get();
+        $areas = Area::orderBy('name')->get();
+        $pickupPoints = PickupPoint::with('areaRecord')->orderBy('is_campus_gate')->orderBy('area')->get();
         $routeDistances = RouteDistance::with(['fromPoint', 'toPoint'])->orderBy('distance_km')->get();
 
-        return view('dashboards.admin', compact('pendingDrivers', 'allDrivers', 'stats', 'pickupPoints', 'routeDistances'));
+        return view('dashboards.admin', compact('pendingDrivers', 'allDrivers', 'stats', 'areas', 'pickupPoints', 'routeDistances'));
     }
 }

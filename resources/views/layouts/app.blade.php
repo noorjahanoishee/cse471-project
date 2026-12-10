@@ -31,6 +31,9 @@
                         <li class="nav-item">
                             <a class="nav-link" href="{{ route('bookings.index') }}">My Bookings</a>
                         </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ route('fare-ledger.index') }}">Fare Ledger</a>
+                        </li>
                     @endif
                     @if(auth()->user()->isApprovedDriver())
                         <li class="nav-item">
@@ -48,13 +51,13 @@
                 </ul>
 
                 @php
-                    $notifications = auth()->user()->systemNotifications()->take(5)->get();
-                    $unreadCount = auth()->user()->systemNotifications()->where('is_read', false)->count();
+                    $notifications = auth()->user()->systemNotifications()->visible()->take(5)->get();
+                    $unreadCount = auth()->user()->systemNotifications()->visible()->where('is_read', false)->count();
                 @endphp
 
                 <ul class="navbar-nav align-items-center gap-2">
                     <li class="nav-item dropdown">
-                        <a class="nav-link position-relative" href="#" data-bs-toggle="dropdown">
+                        <a class="nav-link position-relative" href="#" data-bs-toggle="dropdown" aria-label="Notifications, {{ $unreadCount }} unread">
                             <i class="bi bi-bell-fill fs-5"></i>
                             @if($unreadCount > 0)
                                 <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
@@ -62,20 +65,52 @@
                                 </span>
                             @endif
                         </a>
-                        <div class="dropdown-menu dropdown-menu-end p-2 shadow" style="min-width: 310px;">
+                        <div class="dropdown-menu dropdown-menu-end p-2 shadow" style="min-width: 340px; max-width: min(94vw, 420px);">
                             <div class="d-flex justify-content-between align-items-center px-2 pb-2 border-bottom">
                                 <strong class="small">System Notifications</strong>
+                                <div class="d-flex gap-2">
                                 @if($unreadCount > 0)
                                     <form method="POST" action="{{ route('notifications.read') }}">
                                         @csrf
                                         <button class="btn btn-link btn-sm p-0 text-decoration-none">Mark all read</button>
                                     </form>
                                 @endif
+                                    <form method="POST" action="{{ route('notifications.clear-all') }}">
+                                        @csrf
+                                        <button class="btn btn-link btn-sm p-0 text-decoration-none text-danger">Clear available</button>
+                                    </form>
+                                </div>
                             </div>
                             @forelse($notifications as $n)
                                 <div class="p-2 border-bottom {{ $n->is_read ? 'opacity-75' : 'bg-light' }}">
-                                    <div class="fw-semibold small">{{ $n->title }}</div>
+                                    <div class="d-flex justify-content-between gap-2">
+                                        <div class="fw-semibold small">{{ $n->title }}</div>
+                                        @if($n->is_important)
+                                            <span class="badge bg-danger flex-shrink-0">Important</span>
+                                        @endif
+                                    </div>
                                     <div class="text-muted small">{{ $n->message }}</div>
+                                    <div class="d-flex justify-content-between align-items-center mt-1">
+                                        <span class="small text-muted">{{ $n->created_at->diffForHumans() }}
+                                            @if(!$n->is_read)
+                                                · Unread
+                                            @endif
+                                        </span>
+                                        <div class="d-flex gap-2">
+                                            @if(!$n->is_read)
+                                                <form method="POST" action="{{ route('notifications.mark-read', $n) }}">
+                                                    @csrf
+                                                    <button class="btn btn-link btn-sm p-0 text-decoration-none">Acknowledge</button>
+                                                </form>
+                                            @endif
+                                            @if(!$n->is_important || $n->is_read)
+                                                <form method="POST" action="{{ route('notifications.clear', $n) }}">
+                                                    @csrf
+                                                    <button class="btn btn-link btn-sm p-0 text-decoration-none text-danger">Clear</button>
+                                                </form>
+                                            @endif
+                                        </div>
+                                    </div>
                                 </div>
                             @empty
                                 <div class="p-3 text-center text-muted small">No notifications yet.</div>
