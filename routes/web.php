@@ -3,10 +3,15 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\BuddyController;
+use App\Http\Controllers\CarpoolSquadController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FareCalculatorController;
+use App\Http\Controllers\FavoriteRouteController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RideController;
+use App\Http\Controllers\RideMatchingController;
+use App\Http\Controllers\RideSearchController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -75,4 +80,33 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/rides/create', [RideController::class, 'create'])->name('rides.create');
         Route::post('/rides', [RideController::class, 'store'])->name('rides.store');
     });
+
+    // M1-1: Favorite Routes & Quick Booking
+    Route::get('/favorite-routes', [FavoriteRouteController::class, 'webIndex'])->name('favorite-routes.index');
+    Route::post('/favorite-routes', [FavoriteRouteController::class, 'webStore'])->name('favorite-routes.store');
+    Route::get('/favorite-routes/{id}/edit', [FavoriteRouteController::class, 'webEdit'])->whereNumber('id')->name('favorite-routes.edit');
+    Route::put('/favorite-routes/{id}', [FavoriteRouteController::class, 'webUpdate'])->whereNumber('id')->name('favorite-routes.update');
+    Route::delete('/favorite-routes/{id}', [FavoriteRouteController::class, 'webDestroy'])->whereNumber('id')->name('favorite-routes.destroy');
+    Route::get('/favorite-routes/{id}/quick-search', [FavoriteRouteController::class, 'webQuickSearch'])->whereNumber('id')->name('favorite-routes.quick-search');
+    Route::post('/quick-bookings', [FavoriteRouteController::class, 'webQuickBook'])->name('quick-bookings.store');
+
+    // M1-4: Carpool Squad & Buddy Management
+    Route::get('/buddies', [BuddyController::class, 'index'])->name('buddies.index');
+    Route::post('/buddies', [BuddyController::class, 'store'])->name('buddies.store');
+    Route::delete('/buddies/{id}', [BuddyController::class, 'destroy'])->whereNumber('id')->name('buddies.destroy');
+
+    Route::post('/squads', [CarpoolSquadController::class, 'webStore'])->name('squads.store');
+    Route::delete('/squads/{id}', [CarpoolSquadController::class, 'webDestroy'])->whereNumber('id')->name('squads.destroy');
+    Route::post('/squads/{id}/invite', [CarpoolSquadController::class, 'webInvite'])->whereNumber('id')->name('squads.invite');
+    Route::patch('/squads/{squadId}/members/{memberId}/accept', [CarpoolSquadController::class, 'webAcceptInvite'])->whereNumber(['squadId', 'memberId'])->name('squads.members.accept');
+    Route::delete('/squads/{squadId}/members/{memberId}', [CarpoolSquadController::class, 'webRemoveMember'])->whereNumber(['squadId', 'memberId'])->name('squads.members.remove');
+    Route::post('/squads/{id}/schedules', [CarpoolSquadController::class, 'webShareSchedule'])->whereNumber('id')->name('squads.schedules.store');
+    Route::delete('/squads/{squadId}/schedules/{scheduleId}', [CarpoolSquadController::class, 'webDeleteSchedule'])->whereNumber(['squadId', 'scheduleId'])->name('squads.schedules.destroy');
+
+    // M1-5: Ride Search & Filter
+    Route::get('/ride-search', [RideSearchController::class, 'webIndex'])->name('ride-search.index');
+
+    // M2-1: Smart Ride Matching & Ranking
+    Route::get('/ride-matching', [RideMatchingController::class, 'webIndex'])->name('ride-matching.index');
+    Route::post('/ride-matching', [RideMatchingController::class, 'webMatch'])->name('ride-matching.match');
 });

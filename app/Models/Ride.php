@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Ride extends Model
@@ -71,5 +72,71 @@ class Ride extends Model
         $bookedSeats = (int) $this->bookings()->whereIn('status', ['pending', 'confirmed'])->sum('seats_booked');
         $divisor = max(1, $bookedSeats + $additionalSeats);
         return round((float) $this->total_non_profit_cost / $divisor, 2);
+    }
+
+    /**
+     * Scope: only open future rides with at least 1 available seat.
+     */
+    public function scopeUpcomingAvailable(Builder $query): Builder
+    {
+        return $query
+            ->with(['driver', 'originPoint', 'destinationPoint'])
+            ->where('status', 'open')
+            ->where('available_seats', '>', 0)
+            ->where('departure_time', '>', now());
+    }
+
+    public function getPickupPointAttribute(): string
+    {
+        return $this->originPoint?->name ?? 'Unknown Pickup';
+    }
+
+    public function getDestinationAttribute(): string
+    {
+        return $this->destinationPoint?->name ?? 'Unknown Destination';
+    }
+
+    public function getRideDateAttribute(): string
+    {
+        return $this->departure_time ? $this->departure_time->format('Y-m-d') : '';
+    }
+
+    public function getPricePerSeatAttribute(): float
+    {
+        return $this->currentPerSeatCost(1);
+    }
+
+    public function getDriverNameAttribute(): string
+    {
+        return $this->driver?->name ?? 'BRACU Driver';
+    }
+
+    public function getDriverRatingAttribute(): float
+    {
+        return 4.80;
+    }
+
+    public function getVehicleInfoAttribute(): string
+    {
+        return $this->vehicle_summary ?: 'Carpool Vehicle';
+    }
+
+    public function getGenderPreferenceAttribute(): string
+    {
+        if (!$this->same_gender_only) {
+            return 'any';
+        }
+
+        return $this->driver?->gender ?? 'any';
+    }
+
+    public function getNearbyAreasAttribute(): array
+    {
+        $areas = array_filter([
+            $this->originPoint?->area,
+            $this->originPoint?->landmark,
+        ]);
+
+        return array_values(array_unique($areas));
     }
 }

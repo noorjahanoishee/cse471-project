@@ -87,6 +87,31 @@ class User extends Authenticatable
         return $this->hasMany(SystemNotification::class)->latest();
     }
 
+    public function favoriteRoutes()
+    {
+        return $this->hasMany(FavoriteRoute::class);
+    }
+
+    public function quickBookings()
+    {
+        return $this->hasMany(QuickBooking::class);
+    }
+
+    public function buddies()
+    {
+        return $this->hasMany(Buddy::class);
+    }
+
+    public function carpoolSquads()
+    {
+        return $this->hasMany(CarpoolSquad::class, 'creator_id');
+    }
+
+    public function rideMatchLogs()
+    {
+        return $this->hasMany(RideMatchLog::class);
+    }
+
     /**
      * Module 1 Feature 2 Privacy Check:
      * Personal & contact info is visible ONLY to self, admin, or users sharing an ACTIVE booking (pending/confirmed).
