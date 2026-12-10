@@ -29,6 +29,18 @@
                             <a class="nav-link" href="{{ route('rides.index') }}">Available Rides</a>
                         </li>
                         <li class="nav-item">
+                            <a class="nav-link" href="{{ route('ride-search.index') }}">Search Rides</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ route('ride-matching.index') }}">Smart Match</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ route('favorite-routes.index') }}">Favorite Routes</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ route('buddies.index') }}">Squad &amp; Buddies</a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link" href="{{ route('bookings.index') }}">My Bookings</a>
                         </li>
                     @endif
