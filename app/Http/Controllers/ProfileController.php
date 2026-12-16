@@ -12,6 +12,7 @@ class ProfileController extends Controller
     public function edit(Request $request)
     {
         $user = $request->user()->load('vehicle');
+<<<<<<< HEAD
         $averageRating = $user->averageRating();
         $ratingCount = $user->ratingCount();
         $receivedRatings = $user->approvedRatingsReceived()
@@ -19,13 +20,18 @@ class ProfileController extends Controller
             ->latest()
             ->take(10)
             ->get();
+=======
+>>>>>>> origin/main
 
         return view('profile.edit', [
             'user' => $user,
             'defaultFuelPrices' => Vehicle::DEFAULT_FUEL_PRICES,
+<<<<<<< HEAD
             'averageRating' => $averageRating,
             'ratingCount' => $ratingCount,
             'receivedRatings' => $receivedRatings,
+=======
+>>>>>>> origin/main
         ]);
     }
 
@@ -39,6 +45,13 @@ class ProfileController extends Controller
             'home_area' => ['required', 'string', 'max:100'],
             'gender' => ['required', 'in:male,female,other'],
             'same_gender_only' => ['nullable', 'boolean'],
+<<<<<<< HEAD
+=======
+            'emergency_contact_name' => ['nullable', 'string', 'max:120'],
+            'emergency_contact_phone' => ['nullable', 'string', 'max:30'],
+            'emergency_contact_relation' => ['nullable', 'string', 'max:60'],
+            'emergency_contact_email' => ['nullable', 'email', 'max:120'],
+>>>>>>> origin/main
         ]);
 
         $user->update([
@@ -47,9 +60,19 @@ class ProfileController extends Controller
             'home_area' => $validated['home_area'],
             'gender' => $validated['gender'],
             'same_gender_only' => $request->boolean('same_gender_only'),
+<<<<<<< HEAD
         ]);
 
         return back()->with('success', 'Personal details and ride preferences updated.');
+=======
+            'emergency_contact_name' => $validated['emergency_contact_name'] ?? null,
+            'emergency_contact_phone' => $validated['emergency_contact_phone'] ?? null,
+            'emergency_contact_relation' => $validated['emergency_contact_relation'] ?? null,
+            'emergency_contact_email' => $validated['emergency_contact_email'] ?? null,
+        ]);
+
+        return back()->with('success', 'Personal details, emergency contact, and ride preferences updated.');
+>>>>>>> origin/main
     }
 
     public function updateVehicle(Request $request, FareCalculatorService $fareCalculator)

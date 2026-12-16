@@ -2,10 +2,23 @@
 
 namespace Database\Seeders;
 
+<<<<<<< HEAD
 use App\Models\Booking;
 use App\Models\PickupPoint;
 use App\Models\Ride;
 use App\Models\RouteDistance;
+=======
+use App\Models\AdminActionLog;
+use App\Models\Booking;
+use App\Models\Buddy;
+use App\Models\CarpoolSquad;
+use App\Models\CommuteSchedule;
+use App\Models\Complaint;
+use App\Models\PickupPoint;
+use App\Models\Ride;
+use App\Models\RouteDistance;
+use App\Models\SquadMember;
+>>>>>>> origin/main
 use App\Models\SystemNotification;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -77,6 +90,12 @@ class DatabaseSeeder extends Seeder
             'role' => 'driver',
             'license_number' => 'DL-DHK-2024-88912',
             'driver_status' => 'approved',
+<<<<<<< HEAD
+=======
+            'emergency_contact_name' => 'Rashed Mondal',
+            'emergency_contact_phone' => '01711009988',
+            'emergency_contact_relation' => 'Sibling',
+>>>>>>> origin/main
             'email_verified_at' => now(),
             'password' => 'password123',
         ]);
@@ -129,6 +148,13 @@ class DatabaseSeeder extends Seeder
             'same_gender_only' => false,
             'role' => 'rider',
             'driver_status' => 'not_applicable',
+<<<<<<< HEAD
+=======
+            'emergency_contact_name' => 'Farhana Amin',
+            'emergency_contact_phone' => '01715556677',
+            'emergency_contact_relation' => 'Parent',
+            'emergency_contact_email' => 'farhana.amin@example.com',
+>>>>>>> origin/main
             'email_verified_at' => now(),
             'password' => 'password123',
         ]);
@@ -157,7 +183,11 @@ class DatabaseSeeder extends Seeder
         ]);
 
         // Active Confirmed Booking (contact info visible)
+<<<<<<< HEAD
         Booking::create([
+=======
+        $activeBooking = Booking::create([
+>>>>>>> origin/main
             'ride_id' => $upcomingRide->id,
             'rider_id' => $rider->id,
             'pickup_point_id' => $points['uttara']->id,
@@ -223,7 +253,108 @@ class DatabaseSeeder extends Seeder
             $admin->id,
             'Pending Driver Application',
             'Nafisur Rahman Nafis (ID: 23301055) is awaiting license & vehicle approval.',
+<<<<<<< HEAD
             'warning'
         );
+=======
+            'warning',
+            'admin_action'
+        );
+
+        // 5. Sample Module 1 Feature 4: Carpool Squad & Trusted Buddy Management
+        $riderBuddy = Buddy::create([
+            'user_id' => $rider->id,
+            'buddy_user_id' => $approvedDriver->id,
+            'name' => $approvedDriver->name,
+            'phone' => $approvedDriver->phone,
+            'pickup_area' => 'Uttara Sector 7 (Jashimuddin)',
+            'neighborhood_building' => 'Sector 7, Road 12, House 18',
+            'is_trusted' => true,
+        ]);
+
+        Buddy::create([
+            'user_id' => $approvedDriver->id,
+            'buddy_user_id' => $rider->id,
+            'name' => $rider->name,
+            'phone' => $rider->phone,
+            'pickup_area' => 'Uttara Sector 7 (Jashimuddin)',
+            'neighborhood_building' => 'Sector 7, Road 12, House 20',
+            'is_trusted' => true,
+        ]);
+
+        $squad = CarpoolSquad::create([
+            'creator_id' => $rider->id,
+            'name' => 'Uttara Sector 7 Morning Crew',
+            'neighborhood' => 'Uttara Sector 7, Road 12',
+            'pickup_area' => 'Uttara Sector 7 (Jashimuddin)',
+            'destination' => 'BRACU Merul Badda Main Gate',
+            'description' => 'Private neighborhood squad for Sun–Thu 8:00 AM campus commutes.',
+        ]);
+
+        SquadMember::create([
+            'squad_id' => $squad->id,
+            'user_id' => $rider->id,
+            'member_name' => $rider->name,
+            'member_phone' => $rider->phone,
+            'role' => 'leader',
+            'status' => 'accepted',
+            'invited_at' => now()->subDays(2),
+        ]);
+
+        SquadMember::create([
+            'squad_id' => $squad->id,
+            'buddy_id' => $riderBuddy->id,
+            'user_id' => $approvedDriver->id,
+            'member_name' => $approvedDriver->name,
+            'member_phone' => $approvedDriver->phone,
+            'role' => 'member',
+            'status' => 'accepted',
+            'invited_at' => now()->subDays(2),
+        ]);
+
+        CommuteSchedule::create([
+            'squad_id' => $squad->id,
+            'user_id' => $rider->id,
+            'day_of_week' => 'Sun–Thu',
+            'departure_time' => '08:00',
+            'return_time' => '15:30',
+            'pickup_point' => 'Uttara Sector 7 (Jashimuddin)',
+            'destination' => 'BRACU Merul Badda Main Gate',
+            'notes' => 'Meet near Jashimuddin Mor bus bay 5 minutes early.',
+            'is_active' => true,
+        ]);
+
+        // 6. Sample Module 2 Feature 5: Disappearing In-System Notifications
+        SystemNotification::notify(
+            $rider->id,
+            'Ride Request Accepted',
+            'Sazal Mondal accepted your seat request for Uttara Sector 7 → BRACU Merul Badda Main Gate.',
+            'success',
+            'acceptance',
+            $upcomingRide->id,
+            true,
+            7
+        );
+
+        // 7. Sample Module 3 Feature 5: Complaint & Logged Admin Action
+        AdminActionLog::create([
+            'admin_id' => $admin->id,
+            'target_user_id' => $approvedDriver->id,
+            'target_user_name' => $approvedDriver->name,
+            'target_user_student_id' => $approvedDriver->student_id,
+            'action' => 'approve_driver',
+            'reason' => 'Initial driver license and Toyota Corolla Axio registration verified.',
+            'acted_at' => now()->subDays(5),
+        ]);
+
+        Complaint::create([
+            'reporter_id' => $rider->id,
+            'reported_user_id' => $pendingDriver->id,
+            'booking_id' => $activeBooking->id,
+            'reason' => 'No-Show / Sudden Cancellation',
+            'description' => 'Sample pending report for admin review demonstration: rider waited 15 minutes at pickup stop without prior notice.',
+            'status' => 'pending',
+        ]);
+>>>>>>> origin/main
     }
 }

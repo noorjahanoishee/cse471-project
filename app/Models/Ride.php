@@ -80,7 +80,11 @@ class Ride extends Model
     public function scopeUpcomingAvailable(Builder $query): Builder
     {
         return $query
+<<<<<<< HEAD
             ->with(['driver', 'originPoint', 'destinationPoint'])
+=======
+            ->with(['driver', 'vehicle', 'originPoint', 'destinationPoint'])
+>>>>>>> origin/main
             ->where('status', 'open')
             ->where('available_seats', '>', 0)
             ->where('departure_time', '>', now());
@@ -113,7 +117,11 @@ class Ride extends Model
 
     public function getDriverRatingAttribute(): float
     {
+<<<<<<< HEAD
         return $this->driver ? $this->driver->averageRating() : 0.0;
+=======
+        return 4.80;
+>>>>>>> origin/main
     }
 
     public function getVehicleInfoAttribute(): string
@@ -121,6 +129,27 @@ class Ride extends Model
         return $this->vehicle_summary ?: 'Carpool Vehicle';
     }
 
+<<<<<<< HEAD
+=======
+    public function getVehiclePlateAttribute(): string
+    {
+        if ($this->vehicle?->plate_number) {
+            return $this->vehicle->plate_number;
+        }
+
+        if ($this->vehicle_summary && preg_match('/Plate:\s*(.+)$/i', $this->vehicle_summary, $matches)) {
+            return trim($matches[1]);
+        }
+
+        return 'Not Listed';
+    }
+
+    public function getDriverVerifiedAttribute(): bool
+    {
+        return (bool) $this->driver?->isApprovedDriver();
+    }
+
+>>>>>>> origin/main
     public function getGenderPreferenceAttribute(): string
     {
         if (!$this->same_gender_only) {

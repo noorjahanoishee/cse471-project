@@ -83,8 +83,20 @@
                         @else
                             <span class="badge bg-secondary mb-1">Rank #{{ $index + 1 }}</span>
                         @endif
+<<<<<<< HEAD
                         <h6 class="fw-bold mb-0">{{ $ride->driver_name }} &mdash; {{ $ride->pickup_point }} &rarr; {{ $ride->destination }}</h6>
                         <small class="text-muted">
+=======
+                        <h6 class="fw-bold mb-0">
+                            {{ $ride->driver_name }}
+                            @if($ride->driver_verified)
+                                <span class="badge bg-success ms-1"><i class="bi bi-patch-check-fill me-1"></i>Verified</span>
+                            @endif
+                            &mdash; {{ $ride->pickup_point }} &rarr; {{ $ride->destination }}
+                        </h6>
+                        <small class="text-muted">
+                            Plate: <code>{{ $ride->vehicle_plate }}</code> |
+>>>>>>> origin/main
                             {{ $ride->departure_time->format('d M Y, h:i A') }} |
                             ৳{{ number_format($ride->price_per_seat, 2) }}/seat |
                             Seats Left: {{ $ride->available_seats }} |

@@ -152,6 +152,29 @@ class AuthController extends Controller
             $request->session()->regenerate();
             $user = Auth::user();
 
+<<<<<<< HEAD
+=======
+            // Enforce Module 3 Feature 5 account moderation status
+            if ($user->account_status === 'suspended' && $user->suspended_until && $user->suspended_until->isPast()) {
+                $user->update(['account_status' => 'active', 'suspended_until' => null]);
+            }
+
+            if ($user->isRemoved()) {
+                $reason = $user->status_reason ?: 'Policy violation.';
+                Auth::logout();
+                $request->session()->invalidate();
+                return back()->withErrors(['email' => "This account has been removed by an administrator. Reason: {$reason}"])->onlyInput('email');
+            }
+
+            if ($user->isCurrentlySuspended()) {
+                $untilText = $user->suspended_until ? ' until ' . $user->suspended_until->format('d M Y, h:i A') : '';
+                $reason = $user->status_reason ?: 'Under administrative suspension.';
+                Auth::logout();
+                $request->session()->invalidate();
+                return back()->withErrors(['email' => "This account is suspended{$untilText}. Reason: {$reason}"])->onlyInput('email');
+            }
+
+>>>>>>> origin/main
             if (!$user->isEmailVerified()) {
                 return redirect()->route('verification.notice');
             }

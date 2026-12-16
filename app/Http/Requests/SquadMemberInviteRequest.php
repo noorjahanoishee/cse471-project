@@ -14,6 +14,7 @@ class SquadMemberInviteRequest extends FormRequest
     public function rules(): array
     {
         return [
+<<<<<<< HEAD
             'buddy_id'     => ['nullable', 'integer', 'exists:buddies,id'],
             'user_id'      => ['nullable', 'integer', 'exists:users,id'],
             'member_name'  => ['required_without_all:buddy_id,user_id', 'nullable', 'string', 'max:255'],
@@ -21,4 +22,21 @@ class SquadMemberInviteRequest extends FormRequest
             'role'         => ['nullable', 'in:leader,member'],
         ];
     }
+=======
+            'buddy_id' => ['nullable', 'integer', 'exists:buddies,id'],
+            'user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'member_name' => ['nullable', 'string', 'max:120'],
+            'member_phone' => ['nullable', 'string', 'max:30'],
+        ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($v) {
+            if (!$this->filled('buddy_id') && !$this->filled('user_id') && !$this->filled('member_name')) {
+                $v->errors()->add('member_name', 'Select a trusted buddy, a BRACU peer, or enter a member name to invite.');
+            }
+        });
+    }
+>>>>>>> origin/main
 }

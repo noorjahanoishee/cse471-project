@@ -1,5 +1,6 @@
 <?php
 
+<<<<<<< HEAD
 /**
  * Model: Buddy (Module M1-4)
  *
@@ -16,6 +17,8 @@
  * - Managed by `CarpoolSquadService` and `BuddyController`.
  */
 
+=======
+>>>>>>> origin/main
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -26,9 +29,17 @@ class Buddy extends Model
 {
     protected $fillable = [
         'user_id',
+<<<<<<< HEAD
         'name',
         'phone',
         'pickup_area',
+=======
+        'buddy_user_id',
+        'name',
+        'phone',
+        'pickup_area',
+        'neighborhood_building',
+>>>>>>> origin/main
         'is_trusted',
     ];
 
@@ -39,6 +50,7 @@ class Buddy extends Model
         ];
     }
 
+<<<<<<< HEAD
     // User who saved this buddy
     public function user(): BelongsTo
     {
@@ -49,5 +61,20 @@ class Buddy extends Model
     public function squadMemberships(): HasMany
     {
         return $this->hasMany(SquadMember::class);
+=======
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function buddyUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'buddy_user_id');
+    }
+
+    public function squadMemberships(): HasMany
+    {
+        return $this->hasMany(SquadMember::class, 'buddy_id');
+>>>>>>> origin/main
     }
 }

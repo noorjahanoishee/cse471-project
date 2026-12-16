@@ -104,6 +104,14 @@ class FareCalculatorService
             ]);
 
             $this->recalculateRideBookingShares($ride);
+<<<<<<< HEAD
+=======
+
+            app(NotificationService::class)->notifyRideChanged(
+                $ride,
+                "Driver updated vehicle details ({$vehicle->summary})"
+            );
+>>>>>>> origin/main
         }
 
         return $futureRides->count();

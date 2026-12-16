@@ -1,5 +1,6 @@
 <?php
 
+<<<<<<< HEAD
 /**
  * Model: CommuteSchedule (Module M1-4)
  *
@@ -15,6 +16,8 @@
  * - Optionally belongs to `User` (`user_id`) who posted the schedule.
  */
 
+=======
+>>>>>>> origin/main
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -48,6 +51,10 @@ class CommuteSchedule extends Model
 
     public function user(): BelongsTo
     {
+<<<<<<< HEAD
         return $this->belongsTo(User::class);
+=======
+        return $this->belongsTo(User::class, 'user_id');
+>>>>>>> origin/main
     }
 }
