@@ -8,21 +8,24 @@ use App\Models\Ride;
 use App\Models\RideSchedule;
 use App\Models\RideStop;
 use App\Models\RouteDistance;
+use App\Services\CarpoolSquadService;
 use App\Services\FareCalculatorService;
 use App\Services\FareLedgerService;
 use App\Services\LoyaltyService;
+use App\Services\NotificationService;
 use App\Services\SqliteImmediateTransaction;
 use App\Services\TrustScoreService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class RideController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, CarpoolSquadService $squadService)
     {
         $user = $request->user();
         $pickupPoints = PickupPoint::orderBy('is_campus_gate')->orderBy('area')->get();
+        $trustedPeerIds = $squadService->getTrustedPeerUserIds($user);
 
         $rides = Ride::with(['driver', 'vehicle', 'originPoint', 'destinationPoint', 'stops.pickupPoint'])
             ->where('departure_time', '>', now())
@@ -38,9 +41,15 @@ class RideController extends Controller
                 if ($ride->same_gender_only && $ride->driver->gender !== $user->gender && $ride->driver_id !== $user->id) {
                     return false;
                 }
+
                 return true;
             })
-            ->sort(function (Ride $a, Ride $b): int {
+            ->sort(function (Ride $a, Ride $b) use ($trustedPeerIds): int {
+                $peerCmp = (in_array($b->driver_id, $trustedPeerIds, true) ? 1 : 0) <=> (in_array($a->driver_id, $trustedPeerIds, true) ? 1 : 0);
+                if ($peerCmp !== 0) {
+                    return $peerCmp;
+                }
+
                 $verifiedCmp = ((int) $b->driver->is_verified_trusted) <=> ((int) $a->driver->is_verified_trusted);
                 if ($verifiedCmp !== 0) {
                     return $verifiedCmp;
@@ -55,7 +64,7 @@ class RideController extends Controller
             })
             ->values();
 
-        return view('rides.index', compact('rides', 'pickupPoints', 'user'));
+        return view('rides.index', compact('rides', 'pickupPoints', 'user', 'trustedPeerIds'));
     }
 
     public function create(Request $request)
@@ -174,64 +183,152 @@ class RideController extends Controller
         return redirect()->route('driver.dashboard')->with('success', "Published {$rideCount} ride instance(s) with {$validated['fare_method']} fare calculation.");
     }
 
-    public function update(Request $request, Ride $ride, FareCalculatorService $fareCalculator)
+    public function edit(Request $request, Ride $ride)
     {
-        abort_unless($ride->driver_id === $request->user()->id, 403);
+        $user = $request->user()->load('vehicle');
+        if ($ride->driver_id !== $user->id) {
+            abort(403, 'You can only edit your own rides.');
+        }
+
+        if (!in_array($ride->status, ['open', 'full'], true)) {
+            return redirect()->route('driver.dashboard')->with('error', 'Only active upcoming rides can be edited.');
+        }
+
+        $pickupPoints = PickupPoint::orderBy('is_campus_gate')->orderBy('area')->get();
+        $distanceMatrix = RouteDistance::all()->map(fn ($r) => [
+            'from_id' => $r->from_point_id,
+            'to_id' => $r->to_point_id,
+            'distance_km' => (float) $r->distance_km,
+            'default_toll_bdt' => (float) $r->default_toll_bdt,
+        ])->values();
+
+        return view('rides.edit', compact('user', 'ride', 'pickupPoints', 'distanceMatrix'));
+    }
+
+    public function update(
+        Request $request,
+        Ride $ride,
+        FareCalculatorService $fareCalculator,
+        NotificationService $notificationService,
+        LoyaltyService $loyaltyService
+    ) {
+        abort_unless($ride->driver_id === $request->user()->id, 403, 'You can only edit your own rides.');
         abort_unless(in_array($ride->status, ['open', 'full'], true) && $ride->departure_time->isFuture(), 409, 'Only upcoming active rides can be edited.');
 
+        $isFullRouteEdit = $request->filled('origin_point_id') && $request->filled('destination_point_id');
+
         $validated = $request->validate([
+            'origin_point_id' => $isFullRouteEdit ? ['required', 'exists:pickup_points,id', 'different:destination_point_id'] : ['nullable'],
+            'destination_point_id' => $isFullRouteEdit ? ['required', 'exists:pickup_points,id'] : ['nullable'],
             'departure_time' => ['required', 'date', 'after:now'],
-            'toll_cost' => ['required', 'numeric', 'min:0', 'max:2000'],
-            'fare_method' => ['required', 'in:equal_split,driver_price'],
+            'toll_cost' => ['nullable', 'numeric', 'min:0', 'max:2000'],
+            'fare_method' => $isFullRouteEdit ? ['nullable', 'in:equal_split,driver_price'] : ['required', 'in:equal_split,driver_price'],
             'price_per_seat' => ['required_if:fare_method,driver_price', 'nullable', 'numeric', 'gt:0', 'max:100000'],
             'stop_point_ids' => ['nullable', 'array', 'max:10'],
             'stop_point_ids.*' => ['nullable', 'integer', 'exists:pickup_points,id'],
+            'same_gender_only' => ['nullable', 'boolean'],
+            'change_note' => ['nullable', 'string', 'max:255'],
         ]);
+
+        $originId = $isFullRouteEdit ? (int) $validated['origin_point_id'] : (int) $ride->origin_point_id;
+        $destinationId = $isFullRouteEdit ? (int) $validated['destination_point_id'] : (int) $ride->destination_point_id;
+
+        $route = null;
+        $distanceKm = (float) $ride->distance_km;
+        $toll = isset($validated['toll_cost']) ? (float) $validated['toll_cost'] : (float) $ride->toll_cost;
+
+        if ($isFullRouteEdit) {
+            $route = RouteDistance::findBetween($originId, $destinationId);
+            if (!$route) {
+                return back()->withInput()->with('error', 'No predefined distance exists between the selected pickup and drop-off points.');
+            }
+            $distanceKm = (float) $route->distance_km;
+            if (!isset($validated['toll_cost'])) {
+                $toll = (float) $route->default_toll_bdt;
+            }
+        }
+
         $hasStopInput = $request->input('stop_point_ids') !== null;
         $oldStopIds = $ride->stops()->pluck('pickup_point_id')->map(fn ($id) => (int) $id)->all();
         $stopPointIds = $hasStopInput
             ? array_values(array_filter(array_map('intval', $validated['stop_point_ids'] ?? []), fn ($id) => $id > 0))
-            : array_values(array_filter($oldStopIds, fn ($id) => $id !== (int) $ride->origin_point_id));
+            : array_values(array_filter($oldStopIds, fn ($id) => $id !== $originId));
+
         if (count(array_unique($stopPointIds)) !== count($stopPointIds)
-            || in_array((int) $ride->origin_point_id, $stopPointIds, true)
-            || in_array((int) $ride->destination_point_id, $stopPointIds, true)
-            || PickupPoint::whereIn('id', $stopPointIds)->where('is_campus_gate', true)->exists()) {
+            || in_array($originId, $stopPointIds, true)
+            || in_array($destinationId, $stopPointIds, true)
+            || (!empty($stopPointIds) && PickupPoint::whereIn('id', $stopPointIds)->where('is_campus_gate', true)->exists())) {
             return back()->withInput()->withErrors(['stop_point_ids' => 'Pickup stops must be approved non-campus points before the destination.']);
         }
+
         $requiredStops = $ride->bookings()->whereIn('status', ['pending', 'confirmed'])->pluck('pickup_point_id')->map(fn ($id) => (int) $id)->all();
-        $allowedStops = $hasStopInput ? array_merge([(int) $ride->origin_point_id], $stopPointIds) : ($oldStopIds ?: [(int) $ride->origin_point_id]);
-        if (array_diff($requiredStops, $allowedStops)) {
+        $allowedStops = $hasStopInput ? array_merge([$originId], $stopPointIds) : ($oldStopIds ?: [$originId]);
+        if (!$isFullRouteEdit && array_diff($requiredStops, $allowedStops)) {
             return back()->withInput()->withErrors(['stop_point_ids' => 'Keep every pickup point already selected by an active rider.']);
         }
 
+        $fareMethod = $validated['fare_method'] ?? $ride->fare_method ?? 'equal_split';
+        $pricePerSeat = $fareMethod === 'driver_price'
+            ? ($validated['price_per_seat'] ?? $ride->getRawOriginal('price_per_seat'))
+            : null;
+
         $changed = [];
-        $departureTimeChanged = !$ride->departure_time->equalTo(Carbon::parse($validated['departure_time']));
-        if ($departureTimeChanged) {
+        if (!$ride->departure_time->equalTo(Carbon::parse($validated['departure_time']))) {
             $changed[] = 'departure time';
         }
-        if ((float) $ride->toll_cost !== (float) $validated['toll_cost']) {
+        if ((int) $ride->origin_point_id !== $originId || (int) $ride->destination_point_id !== $destinationId) {
+            $changed[] = 'route points';
+        }
+        if ((float) $ride->toll_cost !== $toll) {
             $changed[] = 'toll cost';
         }
-        if ($ride->fare_method !== $validated['fare_method'] || (float) $ride->price_per_seat !== (float) ($validated['price_per_seat'] ?? 0)) {
+        if ($ride->fare_method !== $fareMethod || (float) $ride->getRawOriginal('price_per_seat') !== (float) ($pricePerSeat ?? 0)) {
             $changed[] = 'fare method or price';
         }
-        $newOrderedStops = array_merge([(int) $ride->origin_point_id], $stopPointIds);
+        $newOrderedStops = array_merge([$originId], $stopPointIds);
         if ($hasStopInput && $oldStopIds !== $newOrderedStops) {
             $changed[] = 'pickup stop order';
         }
+        if (!empty($validated['change_note'])) {
+            $changed[] = $validated['change_note'];
+        }
 
-        DB::transaction(function () use ($ride, $fareCalculator, $validated, $hasStopInput, $newOrderedStops): void {
+        $vehicle = $request->user()->load('vehicle')->vehicle;
+        $efficiency = (float) ($vehicle?->fuel_efficiency_km_per_unit ?? $ride->fuel_efficiency_snapshot);
+        $fuelPrice = (float) ($vehicle?->fuel_price_per_unit ?? $ride->fuel_price_snapshot);
+
+        DB::transaction(function () use (
+            $request,
+            $ride,
+            $fareCalculator,
+            $loyaltyService,
+            $validated,
+            $isFullRouteEdit,
+            $originId,
+            $destinationId,
+            $distanceKm,
+            $efficiency,
+            $fuelPrice,
+            $toll,
+            $fareMethod,
+            $pricePerSeat,
+            $hasStopInput,
+            $newOrderedStops
+        ): void {
+            $ride->origin_point_id = $originId;
+            $ride->destination_point_id = $destinationId;
             $ride->departure_time = $validated['departure_time'];
-            $ride->toll_cost = $validated['toll_cost'];
-            $ride->fare_method = $validated['fare_method'];
-            $ride->price_per_seat = $validated['fare_method'] === 'driver_price' ? $validated['price_per_seat'] : null;
-            $calculated = $fareCalculator->calculate(
-                (float) $ride->distance_km,
-                (float) $ride->fuel_efficiency_snapshot,
-                (float) $ride->fuel_price_snapshot,
-                (float) $ride->toll_cost,
-                1
-            );
+            if ($isFullRouteEdit) {
+                $ride->same_gender_only = $request->boolean('same_gender_only');
+            }
+            $ride->distance_km = $distanceKm;
+            $ride->fuel_efficiency_snapshot = $efficiency;
+            $ride->fuel_price_snapshot = $fuelPrice;
+            $ride->toll_cost = $toll;
+            $ride->fare_method = $fareMethod;
+            $ride->price_per_seat = $pricePerSeat;
+
+            $calculated = $fareCalculator->calculate($distanceKm, $efficiency, $fuelPrice, $toll, 1);
             $ride->estimated_fuel_cost = $calculated['fuel_cost_bdt'];
             $ride->total_non_profit_cost = $calculated['total_non_profit_cost_bdt'];
             $ride->save();
@@ -242,20 +339,43 @@ class RideController extends Controller
                     RideStop::create(['ride_id' => $ride->id, 'pickup_point_id' => $pickupPointId, 'stop_order' => $index + 1]);
                 }
             }
+
+            $fareCalculator->recalculateRideBookingShares($ride->fresh());
+            $loyaltyService->syncDiscountsOnRide($ride->fresh());
         });
 
-        return back()->with('success', $changed ? 'Ride details updated.' : 'Ride details saved.');
+        $changeSummary = !empty($changed) ? implode(', ', $changed) : 'ride details were updated';
+        $notifiedCount = $notificationService->notifyRideChanged($ride->fresh(), $changeSummary);
+
+        $redirect = $isFullRouteEdit ? redirect()->route('driver.dashboard') : back();
+
+        return $redirect->with('success', $changed
+            ? "Ride details updated. {$notifiedCount} rider(s) notified."
+            : 'Ride details saved.');
     }
 
-    public function cancel(Request $request, Ride $ride, SqliteImmediateTransaction $transaction, LoyaltyService $loyaltyService, TrustScoreService $trustScoreService)
-    {
-        abort_unless($ride->driver_id === $request->user()->id, 403);
-        $transaction->run(function () use ($ride, $loyaltyService, $trustScoreService): void {
+    public function cancel(
+        Request $request,
+        Ride $ride,
+        SqliteImmediateTransaction $transaction,
+        LoyaltyService $loyaltyService,
+        TrustScoreService $trustScoreService,
+        NotificationService $notificationService
+    ) {
+        abort_unless($ride->driver_id === $request->user()->id, 403, 'You can only cancel your own rides.');
+
+        $validated = $request->validate([
+            'cancellation_reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $notifiedCount = $transaction->run(function () use ($ride, $validated, $loyaltyService, $trustScoreService, $notificationService): int {
             $ride->refresh();
             abort_unless(in_array($ride->status, ['open', 'full'], true), 409, 'This ride is no longer active.');
+
             $activeBookings = $ride->bookings()->whereIn('status', ['pending', 'confirmed'])->get();
-            $ride->bookings()->whereIn('status', ['pending', 'confirmed'])->update(['status' => 'cancelled', 'updated_at' => now()]);
             $ride->update(['status' => 'cancelled', 'available_seats' => 0]);
+
+            $notified = $notificationService->notifyRideCancelled($ride->fresh(), $validated['cancellation_reason'] ?? null);
 
             foreach ($activeBookings as $booking) {
                 $loyaltyService->refundRedeemedCashback($booking->fresh());
@@ -264,18 +384,29 @@ class RideController extends Controller
             if ($ride->driver) {
                 $trustScoreService->recalculateForUser($ride->driver, 'ride_cancelled');
             }
+
+            return $notified;
         });
 
-        return back()->with('success', 'Ride cancelled.');
+        return back()->with('success', "Ride cancelled. {$notifiedCount} confirmed/pending rider(s) notified.");
     }
 
-    public function complete(Request $request, Ride $ride, SqliteImmediateTransaction $transaction, FareLedgerService $ledgerService, LoyaltyService $loyaltyService, TrustScoreService $trustScoreService)
-    {
+    public function complete(
+        Request $request,
+        Ride $ride,
+        SqliteImmediateTransaction $transaction,
+        FareLedgerService $ledgerService,
+        LoyaltyService $loyaltyService,
+        TrustScoreService $trustScoreService,
+        NotificationService $notificationService
+    ) {
         abort_unless($ride->driver_id === $request->user()->id, 403);
         abort_if($ride->departure_time->isFuture(), 422, 'A ride cannot be completed before its departure time.');
-        $transaction->run(function () use ($ride, $ledgerService, $loyaltyService, $trustScoreService): void {
+
+        $transaction->run(function () use ($ride, $ledgerService, $loyaltyService, $trustScoreService, $notificationService, $request): void {
             $ride->refresh();
             abort_unless(in_array($ride->status, ['open', 'full'], true), 409, 'This ride cannot be completed.');
+
             $confirmedBookings = $ride->bookings()->where('status', 'confirmed')->with('rider')->get();
             $ride->bookings()->where('status', 'pending')->update(['status' => 'cancelled', 'updated_at' => now()]);
             $ride->bookings()->where('status', 'confirmed')->update(['status' => 'completed', 'updated_at' => now()]);
@@ -291,6 +422,7 @@ class RideController extends Controller
                 if ($freshBooking->rider) {
                     $loyaltyService->awardCompletionCashback($freshBooking);
                     $trustScoreService->recalculateForUser($freshBooking->rider, 'ride_completed');
+                    $notificationService->notifyBookingStatusChange($freshBooking, 'completed', $request->user());
                 }
             }
         });
@@ -303,9 +435,10 @@ class RideController extends Controller
         Ride $ride,
         FareCalculatorService $fareCalculator,
         SqliteImmediateTransaction $transaction,
-        LoyaltyService $loyaltyService
-    )
-    {
+        LoyaltyService $loyaltyService,
+        NotificationService $notificationService,
+        CarpoolSquadService $squadService
+    ) {
         $user = $request->user();
 
         if ($ride->driver_id === $user->id) {
@@ -318,27 +451,30 @@ class RideController extends Controller
             'loyalty_benefit' => ['nullable', 'in:auto,discount,cashback,cashback_redeem,none'],
         ]);
 
-        $error = $transaction->run(function () use ($ride, $user, $fareCalculator, $loyaltyService, $validated): ?string {
-            $freshRide = Ride::query()->with('driver')->findOrFail($ride->id);
+        [$error, $createdBooking, $freshRide] = $transaction->run(function () use ($ride, $user, $fareCalculator, $loyaltyService, $validated): array {
+            $freshRide = Ride::query()->with(['driver', 'originPoint', 'destinationPoint'])->findOrFail($ride->id);
             $freshUser = $user->fresh();
 
             if ($freshRide->driver_id === $freshUser->id) {
-                return 'You cannot book your own ride.';
+                return ['You cannot book your own ride.', null, $freshRide];
             }
             if ($freshUser->isTrustRestricted()) {
-                return $freshUser->trust_warning_message ?: 'Your account is currently restricted due to a low trust score.';
+                return [$freshUser->trust_warning_message ?: 'Your account is currently restricted due to a low trust score.', null, $freshRide];
             }
             if ($freshRide->same_gender_only && $freshRide->driver->gender !== $freshUser->gender) {
-                return 'This ride is restricted to same-gender riders.';
+                return ['This ride is restricted to same-gender riders.', null, $freshRide];
+            }
+            if ($freshUser->same_gender_only && $freshRide->driver->gender !== $freshUser->gender) {
+                return ['Your profile is set to Same-Gender-Only rides.', null, $freshRide];
             }
             if (Booking::query()->where('ride_id', $freshRide->id)->where('rider_id', $freshUser->id)->whereIn('status', ['pending', 'confirmed'])->exists()) {
-                return 'You already have an active booking for this ride. You cannot book it again.';
+                return ['You already have an active booking for this ride. You cannot book it again.', null, $freshRide];
             }
             if ($freshRide->status === 'full' || ($freshRide->status === 'open' && $freshRide->available_seats < 1)) {
-                return 'This ride is full. Please choose another ride.';
+                return ['This ride is full. Please choose another ride.', null, $freshRide];
             }
             if ($freshRide->status !== 'open' || !$freshRide->departure_time->isFuture()) {
-                return 'This ride is no longer available.';
+                return ['This ride is no longer available.', null, $freshRide];
             }
 
             $pickupPointId = (int) ($validated['pickup_point_id'] ?? $freshRide->origin_point_id);
@@ -347,7 +483,7 @@ class RideController extends Controller
                 ? $freshRide->stops()->where('pickup_point_id', $pickupPointId)->exists()
                 : $pickupPointId === (int) $freshRide->origin_point_id;
             if (!$allowedPickup) {
-                return 'Select an approved pickup point on this ride.';
+                return ['Select an approved pickup point on this ride.', null, $freshRide];
             }
 
             $freshRide->available_seats--;
@@ -370,12 +506,16 @@ class RideController extends Controller
             $loyaltyService->applyBookingBenefit($freshUser, $freshRide, $booking, $validated['loyalty_benefit'] ?? 'auto');
             $loyaltyService->syncDiscountsOnRide($freshRide);
 
-            return null;
+            return [null, $booking->fresh(), $freshRide];
         });
 
         if ($error !== null) {
             return back()->with('error', $error);
         }
+
+        $driverTrustedIds = $squadService->getTrustedPeerUserIds($freshRide->driver);
+        $isTrustedPeer = in_array($user->id, $driverTrustedIds, true);
+        $notificationService->notifyNewRequest($createdBooking, $isTrustedPeer);
 
         return redirect()->route('bookings.index')->with('success', 'Seat requested! Your non-profit cost share updates dynamically as passengers join.');
     }

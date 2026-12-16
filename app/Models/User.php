@@ -39,6 +39,14 @@ class User extends Authenticatable
         'loyalty_preference',
         'loyalty_cashback_balance',
         'trust_evaluated_at',
+        'emergency_contact_name',
+        'emergency_contact_phone',
+        'emergency_contact_relation',
+        'emergency_contact_email',
+        'account_status',
+        'warning_count',
+        'suspended_until',
+        'status_reason',
     ];
 
     protected $hidden = [
@@ -64,6 +72,8 @@ class User extends Authenticatable
             'trust_restricted_at' => 'datetime',
             'loyalty_cashback_balance' => 'float',
             'trust_evaluated_at' => 'datetime',
+            'suspended_until' => 'datetime',
+            'warning_count' => 'integer',
         ];
     }
 
@@ -92,6 +102,34 @@ class User extends Authenticatable
         return !is_null($this->email_verified_at);
     }
 
+    public function hasEmergencyContact(): bool
+    {
+        return !empty($this->emergency_contact_name) && !empty($this->emergency_contact_phone);
+    }
+
+    public function isRemoved(): bool
+    {
+        return $this->account_status === 'removed';
+    }
+
+    public function isCurrentlySuspended(): bool
+    {
+        if ($this->account_status !== 'suspended') {
+            return false;
+        }
+
+        if ($this->suspended_until && $this->suspended_until->isPast()) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function isWarned(): bool
+    {
+        return $this->account_status === 'warned' || $this->warning_count > 0;
+    }
+
     public function vehicle()
     {
         return $this->hasOne(Vehicle::class);
@@ -105,6 +143,11 @@ class User extends Authenticatable
     public function bookingsAsRider()
     {
         return $this->hasMany(Booking::class, 'rider_id');
+    }
+
+    public function systemNotifications()
+    {
+        return $this->hasMany(SystemNotification::class)->latest();
     }
 
     public function paymentMethod()
@@ -173,6 +216,86 @@ class User extends Authenticatable
             ->whereIn('status', ['confirmed', 'completed'])
             ->whereHas('ride', fn ($query) => $query->where('driver_id', $this->id))
             ->exists();
+    }
+
+    public function favoriteRoutes()
+    {
+        return $this->hasMany(FavoriteRoute::class);
+    }
+
+    public function quickBookings()
+    {
+        return $this->hasMany(QuickBooking::class);
+    }
+
+    public function buddies()
+    {
+        return $this->hasMany(Buddy::class);
+    }
+
+    public function carpoolSquads()
+    {
+        return $this->hasMany(CarpoolSquad::class, 'creator_id');
+    }
+
+    public function squadMemberships()
+    {
+        return $this->hasMany(SquadMember::class, 'user_id');
+    }
+
+    public function rideSafetyShares()
+    {
+        return $this->hasMany(RideSafetyShare::class)->latest('shared_at');
+    }
+
+    public function complaintsFiled()
+    {
+        return $this->hasMany(Complaint::class, 'reporter_id')->latest();
+    }
+
+    public function complaintsReceived()
+    {
+        return $this->hasMany(Complaint::class, 'reported_user_id')->latest();
+    }
+
+    public function adminActionLogs()
+    {
+        return $this->hasMany(AdminActionLog::class, 'admin_id')->latest('acted_at');
+    }
+
+    public function receivedAdminActions()
+    {
+        return $this->hasMany(AdminActionLog::class, 'target_user_id')->latest('acted_at');
+    }
+
+    public function rideMatchLogs()
+    {
+        return $this->hasMany(RideMatchLog::class);
+    }
+
+    public function ratingsReceived()
+    {
+        return $this->hasMany(Rating::class, 'ratee_id')->latest();
+    }
+
+    public function ratingsGiven()
+    {
+        return $this->hasMany(Rating::class, 'rater_id')->latest();
+    }
+
+    public function approvedRatingsReceived()
+    {
+        return $this->hasMany(Rating::class, 'ratee_id')->where('moderation_status', 'approved');
+    }
+
+    public function averageRating(): float
+    {
+        return round((float) ($this->approvedRatingsReceived()->avg('stars') ?? 0), 2);
+    }
+
+    public function ratingCount(): int
+    {
+        return (int) $this->approvedRatingsReceived()->count();
     }
 
     /**

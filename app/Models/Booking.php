@@ -58,8 +58,27 @@ class Booking extends Model
         return round(max(0.0, (float) $this->calculated_fare_share - (float) $this->loyalty_discount_amount), 2);
     }
 
+    public function ratings()
+    {
+        return $this->hasMany(Rating::class);
+    }
+
     public function isActive(): bool
     {
         return in_array($this->status, ['pending', 'confirmed'], true);
+    }
+
+    public function isCompleted(): bool
+    {
+        return $this->status === 'completed';
+    }
+
+    public function ratingBy(User $user): ?Rating
+    {
+        if ($this->relationLoaded('ratings')) {
+            return $this->ratings->firstWhere('rater_id', $user->id);
+        }
+
+        return $this->ratings()->where('rater_id', $user->id)->first();
     }
 }

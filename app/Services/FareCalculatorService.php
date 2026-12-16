@@ -114,6 +114,13 @@ class FareCalculatorService
             ]);
 
             $this->recalculateRideBookingShares($ride);
+
+            if (class_exists(NotificationService::class) && \Illuminate\Support\Facades\Schema::hasTable('system_notifications')) {
+                app(NotificationService::class)->notifyRideChanged(
+                    $ride,
+                    "Driver updated vehicle details ({$vehicle->summary})"
+                );
+            }
         }
 
         return $futureRides->count();

@@ -106,7 +106,7 @@ class TrustScoreAndLoyaltyTest extends TestCase
 
     public function test_trust_score_is_ready_for_future_m3_2_ratings_and_m3_5_complaints_tables(): void
     {
-        [$driver] = $this->makeParticipants();
+        [$driver, $rider, $origin, $campus, $vehicle] = $this->makeParticipants();
         $service = app(TrustScoreService::class);
 
         $rated = $service->syncExternalRating($driver, 5.0, 4, 'm3_2_hook');
@@ -114,25 +114,98 @@ class TrustScoreAndLoyaltyTest extends TestCase
         $this->assertSame(4, $rated->ratings_count);
         $this->assertGreaterThan(80.0, $rated->trust_score);
 
-        // Simulate peer teams adding M3-2 `ratings` and M3-5 `complaints` tables later
-        Schema::create('ratings', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('ratee_id');
-            $table->unsignedTinyInteger('rating');
-        });
-        Schema::create('complaints', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('reported_user_id');
-        });
+        // Populate M3-2 `ratings` and M3-5 `complaints` tables (or create fallback schema if isolated)
+        $ride1 = $this->makeRide($driver, $vehicle, $origin, $campus, now()->subHours(2));
+        $ride2 = $this->makeRide($driver, $vehicle, $origin, $campus, now()->subHour());
+        $booking1 = Booking::create([
+            'ride_id' => $ride1->id,
+            'rider_id' => $rider->id,
+            'pickup_point_id' => $origin->id,
+            'seats_booked' => 1,
+            'distance_km' => 10,
+            'calculated_fare_share' => 100,
+            'status' => 'confirmed',
+        ]);
+        $booking2 = Booking::create([
+            'ride_id' => $ride2->id,
+            'rider_id' => $rider->id,
+            'pickup_point_id' => $origin->id,
+            'seats_booked' => 1,
+            'distance_km' => 10,
+            'calculated_fare_share' => 100,
+            'status' => 'confirmed',
+        ]);
 
-        DB::table('ratings')->insert([
-            ['ratee_id' => $driver->id, 'rating' => 2],
-            ['ratee_id' => $driver->id, 'rating' => 2],
-        ]);
-        DB::table('complaints')->insert([
-            ['reported_user_id' => $driver->id],
-            ['reported_user_id' => $driver->id],
-        ]);
+        if (!Schema::hasTable('ratings')) {
+            Schema::create('ratings', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('ratee_id');
+                $table->unsignedTinyInteger('rating');
+            });
+            DB::table('ratings')->insert([
+                ['ratee_id' => $driver->id, 'rating' => 2],
+                ['ratee_id' => $driver->id, 'rating' => 2],
+            ]);
+        } else {
+            DB::table('ratings')->insert([
+                [
+                    'booking_id' => $booking1->id,
+                    'ride_id' => $ride1->id,
+                    'rater_id' => $rider->id,
+                    'ratee_id' => $driver->id,
+                    'rater_role' => 'rider',
+                    'stars' => 2,
+                    'moderation_status' => 'approved',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ],
+                [
+                    'booking_id' => $booking2->id,
+                    'ride_id' => $ride2->id,
+                    'rater_id' => $rider->id,
+                    'ratee_id' => $driver->id,
+                    'rater_role' => 'rider',
+                    'stars' => 2,
+                    'moderation_status' => 'approved',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ],
+            ]);
+        }
+
+        if (!Schema::hasTable('complaints')) {
+            Schema::create('complaints', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('reported_user_id');
+            });
+            DB::table('complaints')->insert([
+                ['reported_user_id' => $driver->id],
+                ['reported_user_id' => $driver->id],
+            ]);
+        } else {
+            DB::table('complaints')->insert([
+                [
+                    'reporter_id' => $rider->id,
+                    'reported_user_id' => $driver->id,
+                    'booking_id' => $booking1->id,
+                    'reason' => 'Late Pickup',
+                    'description' => 'Sample complaint 1',
+                    'status' => 'pending',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ],
+                [
+                    'reporter_id' => $rider->id,
+                    'reported_user_id' => $driver->id,
+                    'booking_id' => $booking2->id,
+                    'reason' => 'Misconduct',
+                    'description' => 'Sample complaint 2',
+                    'status' => 'resolved',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ],
+            ]);
+        }
 
         $recalculated = $service->recalculateForUser($driver->fresh(), 'peer_tables_sync');
         $this->assertSame(2.0, $recalculated->average_rating);

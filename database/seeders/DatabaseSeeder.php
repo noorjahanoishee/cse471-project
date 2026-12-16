@@ -2,12 +2,19 @@
 
 namespace Database\Seeders;
 
+use App\Models\AdminActionLog;
 use App\Models\Area;
 use App\Models\Booking;
+use App\Models\Buddy;
+use App\Models\CarpoolSquad;
+use App\Models\CommuteSchedule;
+use App\Models\Complaint;
 use App\Models\PickupPoint;
 use App\Models\Ride;
 use App\Models\RideStop;
 use App\Models\RouteDistance;
+use App\Models\SquadMember;
+use App\Models\SystemNotification;
 use App\Models\User;
 use App\Models\UserPaymentMethod;
 use App\Models\Vehicle;
@@ -141,6 +148,9 @@ class DatabaseSeeder extends Seeder
                 'role' => 'driver',
                 'license_number' => 'DL-DHK-2024-88912',
                 'driver_status' => 'approved',
+                'emergency_contact_name' => 'Rashed Mondal',
+                'emergency_contact_phone' => '01711009988',
+                'emergency_contact_relation' => 'Sibling',
                 'email_verified_at' => now(),
                 'password' => 'password123',
             ]
@@ -201,6 +211,10 @@ class DatabaseSeeder extends Seeder
                 'same_gender_only' => false,
                 'role' => 'rider',
                 'driver_status' => 'not_applicable',
+                'emergency_contact_name' => 'Farhana Amin',
+                'emergency_contact_phone' => '01715556677',
+                'emergency_contact_relation' => 'Parent',
+                'emergency_contact_email' => 'farhana.amin@example.com',
                 'email_verified_at' => now(),
                 'password' => 'password123',
             ]
@@ -345,7 +359,133 @@ class DatabaseSeeder extends Seeder
                 $ledgerService->recordCompletedRide($completedRide);
             });
 
-        // 5. Sync M3-3 Trust Scores from live trip records
+        // 5. Idempotent M1-4: Carpool Squad & Trusted Buddy Management
+        $riderBuddy = Buddy::firstOrCreate(
+            ['user_id' => $rider->id, 'buddy_user_id' => $approvedDriver->id],
+            [
+                'name' => $approvedDriver->name,
+                'phone' => $approvedDriver->phone,
+                'pickup_area' => 'Uttara Sector 7 (Jashimuddin)',
+                'neighborhood_building' => 'Sector 7, Road 12, House 18',
+                'is_trusted' => true,
+            ]
+        );
+
+        Buddy::firstOrCreate(
+            ['user_id' => $approvedDriver->id, 'buddy_user_id' => $rider->id],
+            [
+                'name' => $rider->name,
+                'phone' => $rider->phone,
+                'pickup_area' => 'Uttara Sector 7 (Jashimuddin)',
+                'neighborhood_building' => 'Sector 7, Road 12, House 20',
+                'is_trusted' => true,
+            ]
+        );
+
+        $squad = CarpoolSquad::firstOrCreate(
+            ['creator_id' => $rider->id, 'name' => 'Uttara Sector 7 Morning Crew'],
+            [
+                'neighborhood' => 'Uttara Sector 7, Road 12',
+                'pickup_area' => 'Uttara Sector 7 (Jashimuddin)',
+                'destination' => 'BRACU Merul Badda Main Gate',
+                'description' => 'Private neighborhood squad for Sun–Thu 8:00 AM campus commutes.',
+            ]
+        );
+
+        SquadMember::firstOrCreate(
+            ['squad_id' => $squad->id, 'user_id' => $rider->id],
+            [
+                'member_name' => $rider->name,
+                'member_phone' => $rider->phone,
+                'role' => 'leader',
+                'status' => 'accepted',
+                'invited_at' => now()->subDays(2),
+            ]
+        );
+
+        SquadMember::firstOrCreate(
+            ['squad_id' => $squad->id, 'user_id' => $approvedDriver->id],
+            [
+                'buddy_id' => $riderBuddy->id,
+                'member_name' => $approvedDriver->name,
+                'member_phone' => $approvedDriver->phone,
+                'role' => 'member',
+                'status' => 'accepted',
+                'invited_at' => now()->subDays(2),
+            ]
+        );
+
+        CommuteSchedule::firstOrCreate(
+            ['squad_id' => $squad->id, 'user_id' => $rider->id, 'day_of_week' => 'Sun–Thu'],
+            [
+                'departure_time' => '08:00',
+                'return_time' => '15:30',
+                'pickup_point' => 'Uttara Sector 7 (Jashimuddin)',
+                'destination' => 'BRACU Merul Badda Main Gate',
+                'notes' => 'Meet near Jashimuddin Mor bus bay 5 minutes early.',
+                'is_active' => true,
+            ]
+        );
+
+        // 7. Idempotent M2-5: In-System Notifications
+        if (!SystemNotification::where('user_id', $admin->id)->where('title', 'Pending Driver Application')->exists()) {
+            SystemNotification::notify(
+                $admin->id,
+                'Pending Driver Application',
+                'Nafisur Rahman Nafis (ID: 23301055) is awaiting license & vehicle approval.',
+                'warning',
+                'admin_action'
+            );
+        }
+
+        if (!SystemNotification::where('user_id', $rider->id)->where('title', 'Ride Request Accepted')->exists()) {
+            SystemNotification::notify(
+                $rider->id,
+                'Ride Request Accepted',
+                'Sazal Mondal accepted your seat request for Uttara Sector 7 → BRACU Merul Badda Main Gate.',
+                'success',
+                'acceptance',
+                $uttaraRide->id,
+                true,
+                7
+            );
+        }
+
+        // 8. Idempotent M3-5: Admin Action Log & Sample Complaint
+        AdminActionLog::firstOrCreate(
+            [
+                'admin_id' => $admin->id,
+                'target_user_id' => $approvedDriver->id,
+                'action' => 'approve_driver',
+            ],
+            [
+                'target_user_name' => $approvedDriver->name,
+                'target_user_student_id' => $approvedDriver->student_id,
+                'reason' => 'Initial driver license and Toyota Corolla Axio registration verified.',
+                'acted_at' => now()->subDays(5),
+            ]
+        );
+
+        $activeBooking = Booking::where('ride_id', $uttaraRide->id)
+            ->where('rider_id', $rider->id)
+            ->first();
+
+        if ($activeBooking) {
+            Complaint::firstOrCreate(
+                [
+                    'reporter_id' => $rider->id,
+                    'reported_user_id' => $pendingDriver->id,
+                    'booking_id' => $activeBooking->id,
+                ],
+                [
+                    'reason' => 'No-Show / Sudden Cancellation',
+                    'description' => 'Sample pending report for admin review demonstration: rider waited 15 minutes at pickup stop without prior notice.',
+                    'status' => 'pending',
+                ]
+            );
+        }
+
+        // 8. Sync M3-3 Trust Scores from live trip & complaint records
         foreach ([$approvedDriver, $pendingDriver, $rider] as $user) {
             $trustScoreService->recalculateForUser($user->fresh(), 'seeder_sync');
         }

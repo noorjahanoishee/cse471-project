@@ -120,18 +120,24 @@ class TrustScoreService
 
     private function resolveRatingMetrics(User $user): array
     {
-        // Ready for M3-2: auto-read from `ratings` table if a peer member adds it later.
+        // Ready for M3-2: auto-read from `ratings` table (`stars` / `rating` / `score`).
         if (Schema::hasTable('ratings')) {
             $targetColumn = Schema::hasColumn('ratings', 'ratee_id')
                 ? 'ratee_id'
                 : (Schema::hasColumn('ratings', 'rated_user_id') ? 'rated_user_id' : null);
-            $scoreColumn = Schema::hasColumn('ratings', 'rating')
-                ? 'rating'
-                : (Schema::hasColumn('ratings', 'score') ? 'score' : null);
+            $scoreColumn = Schema::hasColumn('ratings', 'stars')
+                ? 'stars'
+                : (Schema::hasColumn('ratings', 'rating')
+                    ? 'rating'
+                    : (Schema::hasColumn('ratings', 'score') ? 'score' : null));
 
             if ($targetColumn && $scoreColumn) {
-                $aggregate = DB::table('ratings')
-                    ->where($targetColumn, $user->id)
+                $query = DB::table('ratings')->where($targetColumn, $user->id);
+                if (Schema::hasColumn('ratings', 'moderation_status')) {
+                    $query->where('moderation_status', 'approved');
+                }
+
+                $aggregate = $query
                     ->selectRaw("COUNT(*) as total_count, AVG({$scoreColumn}) as avg_score")
                     ->first();
 
@@ -150,14 +156,23 @@ class TrustScoreService
 
     private function resolveComplaintsCount(User $user): int
     {
-        // Ready for M3-5: auto-read from `complaints` table if a peer member adds it later.
+        // Ready for M3-5: auto-read from `complaints` table (excluding dismissed complaints).
         if (Schema::hasTable('complaints')) {
             $targetColumn = Schema::hasColumn('complaints', 'reported_user_id')
                 ? 'reported_user_id'
                 : (Schema::hasColumn('complaints', 'accused_id') ? 'accused_id' : null);
 
             if ($targetColumn) {
-                return (int) DB::table('complaints')->where($targetColumn, $user->id)->count();
+                $baseQuery = DB::table('complaints')->where($targetColumn, $user->id);
+
+                if ((clone $baseQuery)->exists()) {
+                    $activeQuery = clone $baseQuery;
+                    if (Schema::hasColumn('complaints', 'status')) {
+                        $activeQuery->where('status', '!=', 'dismissed');
+                    }
+
+                    return (int) $activeQuery->count();
+                }
             }
         }
 

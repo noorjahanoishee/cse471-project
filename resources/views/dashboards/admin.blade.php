@@ -5,48 +5,85 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <h3 class="fw-bold mb-1">Administrator Dashboard</h3>
-        <p class="text-muted small mb-0">Review driver applications, maintain predefined pickup areas &amp; distances, and monitor driver trust status.</p>
+        <p class="text-muted small mb-0">Review driver applications, maintain predefined pickup areas &amp; distances, monitor trust scores, and moderate ratings &amp; complaints.</p>
     </div>
-    <a href="{{ route('trust.index') }}" class="btn btn-outline-primary btn-sm">
-        <i class="bi bi-shield-check me-1"></i>Trust Score Monitor
-    </a>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ route('trust.index') }}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-shield-check me-1"></i>Trust Score Monitor
+        </a>
+        <a href="{{ route('admin.complaints.index') }}" class="btn btn-danger btn-sm">
+            <i class="bi bi-flag-fill me-1"></i>Complaints &amp; Action Logs
+            @if(($stats['pending_complaints'] ?? 0) > 0)
+                <span class="badge bg-light text-danger ms-1">{{ $stats['pending_complaints'] }}</span>
+            @endif
+        </a>
+        <a href="{{ route('admin.analytics.index') }}" class="btn btn-dark btn-sm">
+            <i class="bi bi-bar-chart-line me-1"></i>Analytics &amp; Reports
+        </a>
+    </div>
 </div>
 
-<div class="row g-3 mb-4">
-    <div class="col-6 col-md-4 col-lg-2">
+<div class="row row-cols-2 row-cols-md-5 g-3 mb-4">
+    <div class="col">
         <div class="card p-3 text-center h-100">
             <div class="text-muted small">Total Users</div>
             <div class="fs-4 fw-bold mt-1">{{ $stats['total_users'] }}</div>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-lg-2">
+    <div class="col">
         <div class="card p-3 text-center border border-warning h-100">
             <div class="text-muted small">Pending Drivers</div>
             <div class="fs-4 fw-bold text-warning mt-1">{{ $stats['pending_drivers'] }}</div>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-lg-2">
+    <div class="col">
         <div class="card p-3 text-center h-100">
             <div class="text-muted small">Approved Drivers</div>
             <div class="fs-4 fw-bold text-success mt-1">{{ $stats['approved_drivers'] }}</div>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-lg-2">
+    <div class="col">
         <div class="card p-3 text-center h-100">
             <div class="text-muted small">Pickup Points</div>
             <div class="fs-4 fw-bold mt-1">{{ $stats['pickup_points'] }}</div>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-lg-2">
+    <div class="col">
         <div class="card p-3 text-center h-100">
             <div class="text-muted small">Route Pairs</div>
             <div class="fs-4 fw-bold mt-1">{{ $stats['route_pairs'] }}</div>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-lg-2">
+    <div class="col">
         <div class="card p-3 text-center h-100">
             <div class="text-muted small">Active Rides</div>
             <div class="fs-4 fw-bold text-primary mt-1">{{ $stats['active_rides'] }}</div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card p-3 text-center h-100">
+            <div class="text-muted small">Completed Trips</div>
+            <div class="fs-4 fw-bold text-success mt-1">{{ $stats['completed_trips'] }}</div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card p-3 text-center h-100 {{ $stats['flagged_ratings'] > 0 ? 'border border-danger' : '' }}">
+            <div class="text-muted small">Flagged Ratings</div>
+            <div class="fs-4 fw-bold mt-1 {{ $stats['flagged_ratings'] > 0 ? 'text-danger' : 'text-secondary' }}">{{ $stats['flagged_ratings'] }}</div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card p-3 text-center border border-danger h-100">
+            <div class="text-muted small">Pending Complaints</div>
+            <div class="fs-4 fw-bold text-danger mt-1">{{ $stats['pending_complaints'] ?? 0 }}</div>
+            <a href="{{ route('admin.complaints.index') }}" class="small">Review &rarr;</a>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card p-3 text-center h-100">
+            <div class="text-muted small">Logged Actions</div>
+            <div class="fs-4 fw-bold text-primary mt-1">{{ $stats['logged_admin_actions'] ?? 0 }}</div>
+            <a href="{{ route('admin.complaints.index') }}" class="small">Audit Log &rarr;</a>
         </div>
     </div>
 </div>
@@ -294,6 +331,61 @@
                 @endforelse
             </div>
         </div>
+    </div>
+</div>
+{{-- Flagged Ratings & Fraud Detection Moderation --}}
+<div class="card mt-4">
+    <div class="card-header text-danger fw-semibold">
+        <i class="bi bi-shield-exclamation me-2"></i>Flagged Ratings &amp; Fraud Detection Queue
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Rater &rarr; Ratee</th>
+                    <th>Rating &amp; Comment</th>
+                    <th>Fraud Risk Score</th>
+                    <th>Detected Signals</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($flaggedRatings as $fr)
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">{{ $fr->rater->name ?? 'Unknown' }} &rarr; {{ $fr->ratee->name ?? 'Unknown' }}</div>
+                            <div class="small text-muted">Booking #{{ $fr->booking_id }} &bull; IP: {{ $fr->ip_address ?? 'N/A' }}</div>
+                        </td>
+                        <td>
+                            <div class="text-warning fw-bold">{{ $fr->stars }} ★</div>
+                            <div class="small">{{ $fr->comment ?? 'No comment' }}</div>
+                        </td>
+                        <td><span class="badge bg-danger">{{ $fr->fraud_score }} / 100</span></td>
+                        <td>
+                            <ul class="small mb-0 ps-3">
+                                @foreach($fr->fraud_reasons ?? [] as $reason)
+                                    <li>{{ $reason }}</li>
+                                @endforeach
+                            </ul>
+                        </td>
+                        <td>
+                            <div class="d-flex gap-2">
+                                <form method="POST" action="{{ route('admin.ratings.approve', $fr) }}">
+                                    @csrf
+                                    <button class="btn btn-success btn-sm">Approve</button>
+                                </form>
+                                <form method="POST" action="{{ route('admin.ratings.reject', $fr) }}">
+                                    @csrf
+                                    <button class="btn btn-outline-danger btn-sm">Reject</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="5" class="text-center text-muted py-4">No suspicious ratings flagged for review.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
     </div>
 </div>
 @endsection

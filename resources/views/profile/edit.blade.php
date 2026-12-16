@@ -50,6 +50,26 @@
                         <strong>Same-Gender-Only Rides</strong> (Only match with students of the same gender)
                     </label>
                 </div>
+                <hr class="my-3">
+                <h6 class="fw-bold text-success mb-2"><i class="bi bi-shield-fill-check me-1"></i>Emergency Contact (Safety Features)</h6>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small">Contact Name</label>
+                        <input type="text" name="emergency_contact_name" value="{{ old('emergency_contact_name', $user->emergency_contact_name) }}" class="form-control form-control-sm" placeholder="e.g., Farhana Rahman">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Contact Phone</label>
+                        <input type="text" name="emergency_contact_phone" value="{{ old('emergency_contact_phone', $user->emergency_contact_phone) }}" class="form-control form-control-sm" placeholder="017XXXXXXXX">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Relationship</label>
+                        <input type="text" name="emergency_contact_relation" value="{{ old('emergency_contact_relation', $user->emergency_contact_relation) }}" class="form-control form-control-sm" placeholder="Parent / Sibling / Friend">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Contact Email (Optional)</label>
+                        <input type="email" name="emergency_contact_email" value="{{ old('emergency_contact_email', $user->emergency_contact_email) }}" class="form-control form-control-sm" placeholder="contact@example.com">
+                    </div>
+                </div>
                 <div class="alert alert-light border small text-muted">
                     <i class="bi bi-shield-lock me-1"></i>
                     <strong>Privacy Guarantee:</strong> Your phone number and email are visible only to users involved in an active (Pending or Confirmed) booking with you.
@@ -57,6 +77,20 @@
                 <button class="btn btn-primary">Save Personal Profile</button>
             </form>
         </div>
+        @if(!$user->isAdmin())
+            <div class="card p-4 mt-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold text-primary mb-0"><i class="bi bi-people-fill me-1"></i>Carpool Squad &amp; Trusted Buddies</h6>
+                    <a href="{{ route('buddies.index') }}" class="btn btn-outline-primary btn-sm">Manage Squad &amp; Buddies</a>
+                </div>
+                <p class="small text-muted mb-2">
+                    You have <strong>{{ $user->buddies()->count() }}</strong> trusted buddy(ies) and belong to <strong>{{ $user->carpoolSquads()->count() }}</strong> created carpool squad(s).
+                </p>
+                <a href="{{ route('safety.index') }}" class="small text-success text-decoration-none">
+                    <i class="bi bi-share-fill me-1"></i>Open Safety Center to share live ride details with your emergency contact &rarr;
+                </a>
+            </div>
+        @endif
     </div>
 
     <div class="col-lg-6">
@@ -151,6 +185,39 @@
             </div>
         @endif
     </div>
+</div>
+{{-- Rating & Feedback Summary --}}
+<div class="card p-4 mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h5 class="fw-bold text-primary mb-0"><i class="bi bi-star-fill text-warning me-2"></i>My Rating &amp; Feedback</h5>
+            <div class="small text-muted">Calculated from verified feedback received on completed trips</div>
+        </div>
+        <div class="text-end">
+            <div class="fs-4 fw-bold">
+                {{ $ratingCount > 0 ? number_format($averageRating, 2) . ' / 5.00' : 'No ratings yet' }}
+            </div>
+            <a href="{{ route('users.ratings', $user) }}" class="small">View Full Profile ({{ $ratingCount }} {{ Str::plural('review', $ratingCount) }}) &rarr;</a>
+        </div>
+    </div>
+
+    @forelse($receivedRatings as $rating)
+        <div class="border-top pt-2 mt-2 small">
+            <div class="d-flex justify-content-between">
+                <strong>{{ $rating->rater->name ?? 'BRACU Student' }} <span class="text-muted fw-normal">({{ ucfirst($rating->rater_role) }})</span></strong>
+                <span class="text-warning">
+                    @for($i = 1; $i <= 5; $i++)
+                        <i class="bi {{ $i <= $rating->stars ? 'bi-star-fill' : 'bi-star' }}"></i>
+                    @endfor
+                </span>
+            </div>
+            @if($rating->comment)
+                <div class="text-dark mt-1">{{ $rating->comment }}</div>
+            @endif
+        </div>
+    @empty
+        <div class="text-muted small">You have not received any trip ratings yet.</div>
+    @endforelse
 </div>
 @endsection
 
