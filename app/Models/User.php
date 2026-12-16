@@ -25,6 +25,8 @@ class User extends Authenticatable
         'email_verified_at',
         'verification_token',
         'password',
+<<<<<<< HEAD
+=======
         'emergency_contact_name',
         'emergency_contact_phone',
         'emergency_contact_relation',
@@ -33,6 +35,7 @@ class User extends Authenticatable
         'warning_count',
         'suspended_until',
         'status_reason',
+>>>>>>> origin/main
     ];
 
     protected $hidden = [
@@ -47,8 +50,11 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'same_gender_only' => 'boolean',
+<<<<<<< HEAD
+=======
             'suspended_until' => 'datetime',
             'warning_count' => 'integer',
+>>>>>>> origin/main
         ];
     }
 
@@ -77,6 +83,8 @@ class User extends Authenticatable
         return !is_null($this->email_verified_at);
     }
 
+<<<<<<< HEAD
+=======
     public function hasEmergencyContact(): bool
     {
         return !empty($this->emergency_contact_name) && !empty($this->emergency_contact_phone);
@@ -105,6 +113,7 @@ class User extends Authenticatable
         return $this->account_status === 'warned' || $this->warning_count > 0;
     }
 
+>>>>>>> origin/main
     public function vehicle()
     {
         return $this->hasOne(Vehicle::class);
@@ -145,6 +154,8 @@ class User extends Authenticatable
         return $this->hasMany(CarpoolSquad::class, 'creator_id');
     }
 
+<<<<<<< HEAD
+=======
     public function squadMemberships()
     {
         return $this->hasMany(SquadMember::class, 'user_id');
@@ -175,11 +186,40 @@ class User extends Authenticatable
         return $this->hasMany(AdminActionLog::class, 'target_user_id')->latest('acted_at');
     }
 
+>>>>>>> origin/main
     public function rideMatchLogs()
     {
         return $this->hasMany(RideMatchLog::class);
     }
 
+<<<<<<< HEAD
+    public function ratingsReceived()
+    {
+        return $this->hasMany(Rating::class, 'ratee_id')->latest();
+    }
+
+    public function ratingsGiven()
+    {
+        return $this->hasMany(Rating::class, 'rater_id')->latest();
+    }
+
+    public function approvedRatingsReceived()
+    {
+        return $this->hasMany(Rating::class, 'ratee_id')->where('moderation_status', 'approved');
+    }
+
+    public function averageRating(): float
+    {
+        return round((float) ($this->approvedRatingsReceived()->avg('stars') ?? 0), 2);
+    }
+
+    public function ratingCount(): int
+    {
+        return (int) $this->approvedRatingsReceived()->count();
+    }
+
+=======
+>>>>>>> origin/main
     /**
      * Module 1 Feature 2 Privacy Check:
      * Personal & contact info is visible ONLY to self, admin, or users sharing an ACTIVE booking (pending/confirmed).

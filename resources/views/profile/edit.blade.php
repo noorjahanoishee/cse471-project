@@ -50,6 +50,8 @@
                         <strong>Same-Gender-Only Rides</strong> (Only match with students of the same gender)
                     </label>
                 </div>
+<<<<<<< HEAD
+=======
 
                 <hr class="my-3">
                 <h6 class="fw-bold text-success mb-2"><i class="bi bi-shield-fill-check me-1"></i>Emergency Contact (Safety Features)</h6>
@@ -72,6 +74,7 @@
                     </div>
                 </div>
 
+>>>>>>> origin/main
                 <div class="alert alert-light border small text-muted">
                     <i class="bi bi-shield-lock me-1"></i>
                     <strong>Privacy Guarantee:</strong> Your phone number and email are visible only to users involved in an active (Pending or Confirmed) booking with you.
@@ -79,6 +82,8 @@
                 <button class="btn btn-primary">Save Personal Profile</button>
             </form>
         </div>
+<<<<<<< HEAD
+=======
 
         @if(!$user->isAdmin())
             <div class="card p-4 mt-4">
@@ -94,6 +99,7 @@
                 </a>
             </div>
         @endif
+>>>>>>> origin/main
     </div>
 
     {{-- Vehicle & Base Fuel Efficiency Profile (Drivers Only) --}}
@@ -166,6 +172,43 @@
         @endif
     </div>
 </div>
+<<<<<<< HEAD
+
+{{-- Rating & Feedback Summary --}}
+<div class="card p-4 mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h5 class="fw-bold text-primary mb-0"><i class="bi bi-star-fill text-warning me-2"></i>My Rating & Feedback</h5>
+            <div class="small text-muted">Calculated from verified feedback received on completed trips</div>
+        </div>
+        <div class="text-end">
+            <div class="fs-4 fw-bold">
+                {{ $ratingCount > 0 ? number_format($averageRating, 2) . ' / 5.00' : 'No ratings yet' }}
+            </div>
+            <a href="{{ route('users.ratings', $user) }}" class="small">View Full Profile ({{ $ratingCount }} {{ Str::plural('review', $ratingCount) }}) →</a>
+        </div>
+    </div>
+
+    @forelse($receivedRatings as $rating)
+        <div class="border-top pt-2 mt-2 small">
+            <div class="d-flex justify-content-between">
+                <strong>{{ $rating->rater->name ?? 'BRACU Student' }} <span class="text-muted fw-normal">({{ ucfirst($rating->rater_role) }})</span></strong>
+                <span class="text-warning">
+                    @for($i = 1; $i <= 5; $i++)
+                        <i class="bi {{ $i <= $rating->stars ? 'bi-star-fill' : 'bi-star' }}"></i>
+                    @endfor
+                </span>
+            </div>
+            @if($rating->comment)
+                <div class="text-dark mt-1">{{ $rating->comment }}</div>
+            @endif
+        </div>
+    @empty
+        <div class="text-muted small">You have not received any trip ratings yet.</div>
+    @endforelse
+</div>
+=======
+>>>>>>> origin/main
 @endsection
 
 @push('scripts')

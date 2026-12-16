@@ -2,6 +2,12 @@
 
 namespace Database\Seeders;
 
+<<<<<<< HEAD
+use App\Models\Booking;
+use App\Models\PickupPoint;
+use App\Models\Ride;
+use App\Models\RouteDistance;
+=======
 use App\Models\AdminActionLog;
 use App\Models\Booking;
 use App\Models\Buddy;
@@ -12,6 +18,7 @@ use App\Models\PickupPoint;
 use App\Models\Ride;
 use App\Models\RouteDistance;
 use App\Models\SquadMember;
+>>>>>>> origin/main
 use App\Models\SystemNotification;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -83,9 +90,12 @@ class DatabaseSeeder extends Seeder
             'role' => 'driver',
             'license_number' => 'DL-DHK-2024-88912',
             'driver_status' => 'approved',
+<<<<<<< HEAD
+=======
             'emergency_contact_name' => 'Rashed Mondal',
             'emergency_contact_phone' => '01711009988',
             'emergency_contact_relation' => 'Sibling',
+>>>>>>> origin/main
             'email_verified_at' => now(),
             'password' => 'password123',
         ]);
@@ -138,10 +148,13 @@ class DatabaseSeeder extends Seeder
             'same_gender_only' => false,
             'role' => 'rider',
             'driver_status' => 'not_applicable',
+<<<<<<< HEAD
+=======
             'emergency_contact_name' => 'Farhana Amin',
             'emergency_contact_phone' => '01715556677',
             'emergency_contact_relation' => 'Parent',
             'emergency_contact_email' => 'farhana.amin@example.com',
+>>>>>>> origin/main
             'email_verified_at' => now(),
             'password' => 'password123',
         ]);
@@ -170,7 +183,11 @@ class DatabaseSeeder extends Seeder
         ]);
 
         // Active Confirmed Booking (contact info visible)
+<<<<<<< HEAD
+        Booking::create([
+=======
         $activeBooking = Booking::create([
+>>>>>>> origin/main
             'ride_id' => $upcomingRide->id,
             'rider_id' => $rider->id,
             'pickup_point_id' => $points['uttara']->id,
@@ -236,6 +253,10 @@ class DatabaseSeeder extends Seeder
             $admin->id,
             'Pending Driver Application',
             'Nafisur Rahman Nafis (ID: 23301055) is awaiting license & vehicle approval.',
+<<<<<<< HEAD
+            'warning'
+        );
+=======
             'warning',
             'admin_action'
         );
@@ -334,5 +355,6 @@ class DatabaseSeeder extends Seeder
             'description' => 'Sample pending report for admin review demonstration: rider waited 15 minutes at pickup stop without prior notice.',
             'status' => 'pending',
         ]);
+>>>>>>> origin/main
     }
 }

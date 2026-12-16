@@ -3,6 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
+<<<<<<< HEAD
+use App\Models\PickupPoint;
+use App\Models\Rating;
+use App\Models\Ride;
+use App\Models\RouteDistance;
+use App\Models\User;
+=======
 use App\Models\AdminActionLog;
 use App\Models\Complaint;
 use App\Models\PickupPoint;
@@ -10,6 +17,7 @@ use App\Models\Ride;
 use App\Models\RouteDistance;
 use App\Models\User;
 use App\Services\CarpoolSquadService;
+>>>>>>> origin/main
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
@@ -23,11 +31,17 @@ class DashboardController extends Controller
         };
     }
 
+<<<<<<< HEAD
+    public function riderDashboard(Request $request)
+    {
+        $user = $request->user();
+=======
     public function riderDashboard(Request $request, CarpoolSquadService $squadService)
     {
         $user = $request->user();
         $trustedPeerIds = $squadService->getTrustedPeerUserIds($user);
 
+>>>>>>> origin/main
         $activeBookingsCount = Booking::where('rider_id', $user->id)
             ->whereIn('status', ['pending', 'confirmed'])
             ->count();
@@ -44,18 +58,27 @@ class DashboardController extends Controller
                 $query->whereHas('driver', fn ($q) => $q->where('gender', $user->gender));
             })
             ->orderBy('departure_time')
+<<<<<<< HEAD
+            ->take(6)
+            ->get();
+=======
             ->get()
             ->filter(fn ($ride) => !($ride->same_gender_only && $ride->driver->gender !== $user->gender))
             ->sortBy(fn ($ride) => [in_array($ride->driver_id, $trustedPeerIds, true) ? 0 : 1, $ride->departure_time->timestamp])
             ->take(6)
             ->values();
+>>>>>>> origin/main
 
         return view('dashboards.rider', compact(
             'user',
             'activeBookingsCount',
             'completedTripsCount',
+<<<<<<< HEAD
+            'availableRides'
+=======
             'availableRides',
             'trustedPeerIds'
+>>>>>>> origin/main
         ));
     }
 
@@ -65,7 +88,10 @@ class DashboardController extends Controller
         $upcomingRides = Ride::with(['originPoint', 'destinationPoint', 'bookings.rider'])
             ->where('driver_id', $user->id)
             ->where('departure_time', '>', now())
+<<<<<<< HEAD
+=======
             ->whereIn('status', ['open', 'full'])
+>>>>>>> origin/main
             ->orderBy('departure_time')
             ->get();
 
@@ -98,6 +124,14 @@ class DashboardController extends Controller
             ->latest()
             ->get();
 
+<<<<<<< HEAD
+        $flaggedRatings = Rating::with(['rater', 'ratee', 'booking.ride.originPoint', 'booking.ride.destinationPoint'])
+            ->where('moderation_status', 'flagged')
+            ->latest()
+            ->get();
+
+=======
+>>>>>>> origin/main
         $stats = [
             'total_users' => User::count(),
             'pending_drivers' => $pendingDrivers->count(),
@@ -106,8 +140,12 @@ class DashboardController extends Controller
             'route_pairs' => RouteDistance::count(),
             'active_rides' => Ride::where('departure_time', '>', now())->whereIn('status', ['open', 'full'])->count(),
             'completed_trips' => Booking::where('status', 'completed')->count(),
+<<<<<<< HEAD
+            'flagged_ratings' => $flaggedRatings->count(),
+=======
             'pending_complaints' => Complaint::where('status', 'pending')->count(),
             'logged_admin_actions' => AdminActionLog::count(),
+>>>>>>> origin/main
         ];
 
         $pickupPoints = PickupPoint::orderBy('is_campus_gate')->orderBy('area')->get();
@@ -118,7 +156,12 @@ class DashboardController extends Controller
             'allDrivers',
             'stats',
             'pickupPoints',
+<<<<<<< HEAD
+            'routeDistances',
+            'flaggedRatings'
+=======
             'routeDistances'
+>>>>>>> origin/main
         ));
     }
 }

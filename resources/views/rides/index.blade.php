@@ -2,6 +2,9 @@
 @section('title', 'Available Rides — Bracu Ride Share')
 
 @section('content')
+<<<<<<< HEAD
+<h3 class="fw-bold mb-3">Available Campus Rides</h3>
+=======
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
         <h3 class="fw-bold mb-0">Available Campus Rides</h3>
@@ -11,6 +14,7 @@
         <span class="badge bg-info text-dark"><i class="bi bi-gender-ambiguous me-1"></i>Same-Gender-Only Filter Active</span>
     @endif
 </div>
+>>>>>>> origin/main
 
 <form method="GET" class="card p-3 mb-4">
     <div class="row g-2 align-items-end">
@@ -41,6 +45,12 @@
 
 <div class="row g-3">
     @forelse($rides as $ride)
+<<<<<<< HEAD
+        <div class="col-md-6">
+            <div class="card p-3 h-100">
+                <div class="d-flex justify-content-between">
+                    <h6 class="fw-bold">{{ $ride->originPoint->name }} → {{ $ride->destinationPoint->name }}</h6>
+=======
         @php $isTrustedDriver = in_array($ride->driver_id, $trustedPeerIds ?? [], true); @endphp
         <div class="col-md-6">
             <div class="card p-3 h-100 {{ $isTrustedDriver ? 'border border-primary' : '' }}">
@@ -51,6 +61,7 @@
                             <span class="badge bg-primary ms-1"><i class="bi bi-people-fill me-1"></i>Squad / Buddy</span>
                         @endif
                     </h6>
+>>>>>>> origin/main
                     <span class="badge badge-nonprofit">{{ $ride->distance_km }} km</span>
                 </div>
                 <div class="small text-muted mb-2">
@@ -60,20 +71,33 @@
                     @endif
                 </div>
                 <div class="small mb-2">
+<<<<<<< HEAD
+                    <strong>Driver:</strong>
+                    <a href="{{ route('users.ratings', $ride->driver) }}" class="text-decoration-none fw-semibold">{{ $ride->driver->name }}</a>
+                    @php $dAvg = $ride->driver->averageRating(); $dCount = $ride->driver->ratingCount(); @endphp
+                    <span class="badge bg-light text-dark border ms-1">
+                        <i class="bi bi-star-fill text-warning me-1"></i>{{ $dCount > 0 ? number_format($dAvg, 2) . " ({$dCount})" : 'New' }}
+                    </span>
+=======
                     <strong>Driver:</strong> {{ $ride->driver->name }}
                     @if($ride->driver_verified)
                         <span class="badge bg-success ms-1"><i class="bi bi-patch-check-fill me-1"></i>Verified Driver</span>
                     @else
                         <span class="badge bg-secondary ms-1">Unverified</span>
                     @endif
+>>>>>>> origin/main
                     @if($user->canViewContactOf($ride->driver))
                         <span class="text-success ms-1">({{ $ride->driver->phone }})</span>
                     @else
                         <span class="privacy-masked ms-1"><i class="bi bi-lock-fill"></i> Contact private until booked</span>
                     @endif
                     <br>
+<<<<<<< HEAD
+                    <strong>Vehicle:</strong> {{ $ride->vehicle_summary }}
+=======
                     <strong>Vehicle Plate:</strong> <code>{{ $ride->vehicle_plate }}</code>
                     <span class="text-muted">({{ $ride->vehicle_summary }})</span>
+>>>>>>> origin/main
                 </div>
                 <div class="p-2 bg-light rounded small mb-3">
                     Fuel ({{ $ride->fuel_efficiency_snapshot }} km/unit): <strong>৳{{ number_format($ride->estimated_fuel_cost, 2) }}</strong> +
@@ -84,6 +108,12 @@
                 <div class="d-flex justify-content-between align-items-center mt-auto">
                     <span class="badge bg-primary">{{ $ride->available_seats }} / {{ $ride->total_seats }} seats open</span>
                     @if($user->isRider())
+<<<<<<< HEAD
+                        <form method="POST" action="{{ route('rides.book', $ride) }}">
+                            @csrf
+                            <button class="btn btn-primary btn-sm">Request Seat</button>
+                        </form>
+=======
                         <button type="button"
                                 class="btn btn-primary btn-sm open-book-safety-modal"
                                 data-action="{{ route('rides.book', $ride) }}"
@@ -96,6 +126,7 @@
                                 data-share="৳{{ number_format($ride->currentPerSeatCost(1), 2) }}">
                             Review &amp; Request Seat
                         </button>
+>>>>>>> origin/main
                     @endif
                 </div>
             </div>
@@ -104,6 +135,9 @@
         <div class="col-12"><div class="alert alert-light border text-center">No open rides match your criteria.</div></div>
     @endforelse
 </div>
+<<<<<<< HEAD
+@endsection
+=======
 
 {{-- Module 3 Feature 4: Pre-Booking Safety Verification Modal --}}
 <div class="modal fade" id="bookSafetyModal" tabindex="-1" aria-hidden="true">
@@ -164,3 +198,4 @@ document.querySelectorAll('.open-book-safety-modal').forEach(btn => {
 });
 </script>
 @endpush
+>>>>>>> origin/main

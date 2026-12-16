@@ -6,19 +6,31 @@ use App\Models\Booking;
 use App\Models\PickupPoint;
 use App\Models\Ride;
 use App\Models\RouteDistance;
+<<<<<<< HEAD
+use App\Models\SystemNotification;
+use App\Services\FareCalculatorService;
+=======
 use App\Services\CarpoolSquadService;
 use App\Services\FareCalculatorService;
 use App\Services\NotificationService;
+>>>>>>> origin/main
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class RideController extends Controller
 {
+<<<<<<< HEAD
+    public function index(Request $request)
+    {
+        $user = $request->user();
+        $pickupPoints = PickupPoint::orderBy('is_campus_gate')->orderBy('area')->get();
+=======
     public function index(Request $request, CarpoolSquadService $squadService)
     {
         $user = $request->user();
         $pickupPoints = PickupPoint::orderBy('is_campus_gate')->orderBy('area')->get();
         $trustedPeerIds = $squadService->getTrustedPeerUserIds($user);
+>>>>>>> origin/main
 
         $rides = Ride::with(['driver', 'vehicle', 'originPoint', 'destinationPoint'])
             ->where('departure_time', '>', now())
@@ -30,10 +42,19 @@ class RideController extends Controller
             ->orderBy('departure_time')
             ->get()
             ->filter(function ($ride) use ($user) {
+<<<<<<< HEAD
+                // Respect driver's same-gender-only preference too
+=======
+>>>>>>> origin/main
                 if ($ride->same_gender_only && $ride->driver->gender !== $user->gender && $ride->driver_id !== $user->id) {
                     return false;
                 }
                 return true;
+<<<<<<< HEAD
+            });
+
+        return view('rides.index', compact('rides', 'pickupPoints', 'user'));
+=======
             })
             ->sortBy(function ($ride) use ($trustedPeerIds) {
                 $isTrusted = in_array($ride->driver_id, $trustedPeerIds, true) ? 0 : 1;
@@ -42,6 +63,7 @@ class RideController extends Controller
             ->values();
 
         return view('rides.index', compact('rides', 'pickupPoints', 'user', 'trustedPeerIds'));
+>>>>>>> origin/main
     }
 
     public function create(Request $request)
@@ -116,6 +138,10 @@ class RideController extends Controller
         return redirect()->route('driver.dashboard')->with('success', 'Non-profit ride posted! Distance and fuel cost were calculated automatically.');
     }
 
+<<<<<<< HEAD
+    public function book(Request $request, Ride $ride, FareCalculatorService $fareCalculator)
+    {
+=======
     /**
      * Module 2 Feature 5: Allow drivers to edit an upcoming ride and immediately notify confirmed riders.
      */
@@ -253,6 +279,7 @@ class RideController extends Controller
         NotificationService $notificationService,
         CarpoolSquadService $squadService
     ) {
+>>>>>>> origin/main
         $user = $request->user();
 
         if ($ride->driver_id === $user->id) {
@@ -263,10 +290,13 @@ class RideController extends Controller
             return back()->with('error', 'This ride is restricted to same-gender riders.');
         }
 
+<<<<<<< HEAD
+=======
         if ($user->same_gender_only && $ride->driver->gender !== $user->gender) {
             return back()->with('error', 'Your profile is set to Same-Gender-Only rides.');
         }
 
+>>>>>>> origin/main
         $alreadyBooked = Booking::where('ride_id', $ride->id)
             ->where('rider_id', $user->id)
             ->whereIn('status', ['pending', 'confirmed'])
@@ -276,8 +306,13 @@ class RideController extends Controller
             return back()->with('error', 'You already have an active booking on this ride.');
         }
 
+<<<<<<< HEAD
+        DB::transaction(function () use ($ride, $user, $fareCalculator) {
+            $freshRide = Ride::lockForUpdate()->findOrFail($ride->id);
+=======
         DB::transaction(function () use ($ride, $user, $fareCalculator, $notificationService, $squadService) {
             $freshRide = Ride::lockForUpdate()->with(['driver', 'originPoint', 'destinationPoint'])->findOrFail($ride->id);
+>>>>>>> origin/main
 
             if ($freshRide->available_seats < 1 || $freshRide->status !== 'open') {
                 abort(409, 'No seats available on this ride.');
@@ -288,7 +323,11 @@ class RideController extends Controller
                 $freshRide->update(['status' => 'full']);
             }
 
+<<<<<<< HEAD
+            Booking::create([
+=======
             $booking = Booking::create([
+>>>>>>> origin/main
                 'ride_id' => $freshRide->id,
                 'rider_id' => $user->id,
                 'pickup_point_id' => $freshRide->origin_point_id,
@@ -300,10 +339,19 @@ class RideController extends Controller
 
             $fareCalculator->recalculateRideBookingShares($freshRide);
 
+<<<<<<< HEAD
+            SystemNotification::notify(
+                $freshRide->driver_id,
+                'New Ride Request',
+                "{$user->name} requested 1 seat on your ride from {$freshRide->originPoint->name} to {$freshRide->destinationPoint->name}.",
+                'info'
+            );
+=======
             $driverTrustedIds = $squadService->getTrustedPeerUserIds($freshRide->driver);
             $isTrustedPeer = in_array($user->id, $driverTrustedIds, true);
 
             $notificationService->notifyNewRequest($booking, $isTrustedPeer);
+>>>>>>> origin/main
         });
 
         return redirect()->route('bookings.index')->with('success', 'Seat requested! Your non-profit cost share updates dynamically as passengers join.');

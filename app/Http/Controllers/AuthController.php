@@ -152,6 +152,8 @@ class AuthController extends Controller
             $request->session()->regenerate();
             $user = Auth::user();
 
+<<<<<<< HEAD
+=======
             // Enforce Module 3 Feature 5 account moderation status
             if ($user->account_status === 'suspended' && $user->suspended_until && $user->suspended_until->isPast()) {
                 $user->update(['account_status' => 'active', 'suspended_until' => null]);
@@ -172,6 +174,7 @@ class AuthController extends Controller
                 return back()->withErrors(['email' => "This account is suspended{$untilText}. Reason: {$reason}"])->onlyInput('email');
             }
 
+>>>>>>> origin/main
             if (!$user->isEmailVerified()) {
                 return redirect()->route('verification.notice');
             }

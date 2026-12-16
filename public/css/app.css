@@ -41,6 +41,8 @@ body {
     border-radius: 0.375rem;
     display: inline-block;
 }
+<<<<<<< HEAD
+=======
 
 /* Module 2 Feature 5: Disappearing Notification Toast Stack */
 .disappearing-toast-stack {
@@ -88,3 +90,4 @@ body {
     background: currentColor;
     transform-origin: left center;
 }
+>>>>>>> origin/main
