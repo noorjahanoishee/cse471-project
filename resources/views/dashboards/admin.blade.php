@@ -2,20 +2,28 @@
 @section('title', 'Admin Dashboard — Bracu Ride Share')
 
 @section('content')
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
     <h3 class="fw-bold mb-0">Administrator Dashboard</h3>
-    <a href="{{ route('admin.analytics.index') }}" class="btn btn-dark">
-        <i class="bi bi-bar-chart-line me-1"></i>Analytics & Reports
-    </a>
+    <div class="d-flex gap-2">
+        <a href="{{ route('admin.complaints.index') }}" class="btn btn-danger">
+            <i class="bi bi-flag-fill me-1"></i>Complaints &amp; Action Logs
+            @if(($stats['pending_complaints'] ?? 0) > 0)
+                <span class="badge bg-light text-danger ms-1">{{ $stats['pending_complaints'] }}</span>
+            @endif
+        </a>
+        <a href="{{ route('admin.analytics.index') }}" class="btn btn-dark">
+            <i class="bi bi-bar-chart-line me-1"></i>Analytics &amp; Reports
+        </a>
+    </div>
 </div>
 
 <div class="row g-3 mb-4">
     <div class="col-md-2"><div class="card p-3 text-center"><div class="text-muted small">Total Users</div><div class="fs-4 fw-bold">{{ $stats['total_users'] }}</div></div></div>
     <div class="col-md-2"><div class="card p-3 text-center border-warning"><div class="text-muted small">Pending Drivers</div><div class="fs-4 fw-bold text-warning">{{ $stats['pending_drivers'] }}</div></div></div>
     <div class="col-md-2"><div class="card p-3 text-center"><div class="text-muted small">Approved Drivers</div><div class="fs-4 fw-bold text-success">{{ $stats['approved_drivers'] }}</div></div></div>
-    <div class="col-md-2"><div class="card p-3 text-center"><div class="text-muted small">Pickup Points</div><div class="fs-4 fw-bold">{{ $stats['pickup_points'] }}</div></div></div>
+    <div class="col-md-2"><div class="card p-3 text-center border-danger"><div class="text-muted small">Pending Complaints</div><div class="fs-4 fw-bold text-danger">{{ $stats['pending_complaints'] ?? 0 }}</div><a href="{{ route('admin.complaints.index') }}" class="small">Review →</a></div></div>
     <div class="col-md-2"><div class="card p-3 text-center"><div class="text-muted small">Completed Trips</div><div class="fs-4 fw-bold text-success">{{ $stats['completed_trips'] }}</div></div></div>
-    <div class="col-md-2"><div class="card p-3 text-center"><div class="text-muted small">Active Rides</div><div class="fs-4 fw-bold text-primary">{{ $stats['active_rides'] }}</div></div></div>
+    <div class="col-md-2"><div class="card p-3 text-center"><div class="text-muted small">Logged Actions</div><div class="fs-4 fw-bold text-primary">{{ $stats['logged_admin_actions'] ?? 0 }}</div><a href="{{ route('admin.complaints.index') }}" class="small">Audit Log →</a></div></div>
 </div>
 
 {{-- Pending Driver Applications --}}
