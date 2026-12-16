@@ -27,7 +27,7 @@
 @endif
 
 <div class="row g-3 mb-4">
-    <div class="col-md-4">
+    <div class="col-md-3">
         <div class="card p-3">
             <div class="small text-muted">Verification Status</div>
             <div class="fs-5 fw-bold text-capitalize {{ $user->isApprovedDriver() ? 'text-success' : 'text-warning' }}">
@@ -35,7 +35,7 @@
             </div>
         </div>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-3">
         <div class="card p-3">
             <div class="small text-muted">Active Vehicle & Fuel Efficiency</div>
             @if($user->vehicle)
@@ -46,11 +46,18 @@
             @endif
         </div>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-3">
         <div class="card p-3">
             <div class="small text-muted">Pending Ride Requests</div>
             <div class="fs-4 fw-bold text-primary">{{ $pendingRequestsCount }}</div>
             <a href="{{ route('bookings.index') }}" class="small">Review in My Bookings →</a>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-3">
+            <div class="small text-muted">Completed Rides</div>
+            <div class="fs-4 fw-bold text-success">{{ $completedRidesCount }}</div>
+            <a href="{{ route('bookings.index') }}" class="small">View History →</a>
         </div>
     </div>
 </div>
@@ -71,7 +78,7 @@
             <tbody>
                 @forelse($upcomingRides as $ride)
                     <tr>
-                        <td><strong>{{ $ride->originPoint->name }}</strong> → {{ $ride->destinationPoint->name }}</td>
+                        <td><strong>{{ $ride->originPoint->name ?? 'Origin' }}</strong> → {{ $ride->destinationPoint->name ?? 'BRACU' }}</td>
                         <td>{{ $ride->departure_time->format('d M Y, h:i A') }}</td>
                         <td class="small">{{ $ride->vehicle_summary }}</td>
                         <td>

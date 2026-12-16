@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BuddyController;
@@ -49,6 +50,8 @@ Route::middleware(['auth'])->group(function () {
 
     Route::prefix('admin')->middleware('role:admin')->name('admin.')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'adminDashboard'])->name('dashboard');
+        Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
+        Route::get('/analytics/export', [AnalyticsController::class, 'export'])->name('analytics.export');
         Route::post('/drivers/{user}/approve', [AdminController::class, 'approveDriver'])->name('drivers.approve');
         Route::post('/drivers/{user}/reject', [AdminController::class, 'rejectDriver'])->name('drivers.reject');
         Route::post('/pickup-points', [AdminController::class, 'storePickupPoint'])->name('pickup-points.store');

@@ -24,6 +24,11 @@
                     <li class="nav-item">
                         <a class="nav-link" href="{{ route('dashboard') }}">Dashboard</a>
                     </li>
+                    @if(auth()->user()->isAdmin())
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ route('admin.analytics.index') }}">Analytics</a>
+                        </li>
+                    @endif
                     @if(!auth()->user()->isAdmin())
                         <li class="nav-item">
                             <a class="nav-link" href="{{ route('rides.index') }}">Available Rides</a>
