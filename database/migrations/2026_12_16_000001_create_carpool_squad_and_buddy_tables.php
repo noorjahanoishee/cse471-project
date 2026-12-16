@@ -8,15 +8,23 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('buddies', function (Blueprint $table) {
-            $table->foreignId('user_id')->nullable()->after('id')->constrained('users')->onDelete('cascade');
-            $table->boolean('is_trusted')->default(true)->after('pickup_area');
+        Schema::create('buddies', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+            $table->foreignId('buddy_user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->string('name');
+            $table->string('phone');
+            $table->string('pickup_area');
+            $table->string('neighborhood_building')->nullable();
+            $table->boolean('is_trusted')->default(true);
+            $table->timestamps();
         });
 
         Schema::create('carpool_squads', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('creator_id')->constrained('users')->onDelete('cascade');
+            $table->foreignId('creator_id')->constrained('users')->cascadeOnDelete();
             $table->string('name');
+            $table->string('neighborhood')->nullable();
             $table->string('pickup_area');
             $table->string('destination');
             $table->text('description')->nullable();
@@ -25,20 +33,20 @@ return new class extends Migration
 
         Schema::create('squad_members', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('squad_id')->constrained('carpool_squads')->onDelete('cascade');
-            $table->foreignId('buddy_id')->nullable()->constrained('buddies')->onDelete('cascade');
-            $table->foreignId('user_id')->nullable()->constrained('users')->onDelete('cascade');
+            $table->foreignId('squad_id')->constrained('carpool_squads')->cascadeOnDelete();
+            $table->foreignId('buddy_id')->nullable()->constrained('buddies')->cascadeOnDelete();
+            $table->foreignId('user_id')->nullable()->constrained('users')->cascadeOnDelete();
             $table->string('member_name');
             $table->string('member_phone')->nullable();
-            $table->string('role')->default('member');
-            $table->string('status')->default('invited');
+            $table->string('role')->default('member'); // leader, member
+            $table->string('status')->default('invited'); // invited, accepted, removed
             $table->timestamp('invited_at')->useCurrent();
             $table->timestamps();
         });
 
         Schema::create('commute_schedules', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('squad_id')->constrained('carpool_squads')->onDelete('cascade');
+            $table->foreignId('squad_id')->constrained('carpool_squads')->cascadeOnDelete();
             $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('day_of_week');
             $table->time('departure_time');
@@ -56,10 +64,6 @@ return new class extends Migration
         Schema::dropIfExists('commute_schedules');
         Schema::dropIfExists('squad_members');
         Schema::dropIfExists('carpool_squads');
-
-        Schema::table('buddies', function (Blueprint $table) {
-            $table->dropForeign(['user_id']);
-            $table->dropColumn(['user_id', 'is_trusted']);
-        });
+        Schema::dropIfExists('buddies');
     }
 };

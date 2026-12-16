@@ -6,11 +6,12 @@ use App\Models\PickupPoint;
 use App\Models\RouteDistance;
 use App\Models\SystemNotification;
 use App\Models\User;
+use App\Services\ComplaintService;
 use Illuminate\Http\Request;
 
 class AdminController extends Controller
 {
-    public function approveDriver(User $user)
+    public function approveDriver(Request $request, User $user, ComplaintService $complaintService)
     {
         if ($user->role !== 'driver') {
             return back()->with('error', 'Selected user is not a driver.');
@@ -21,17 +22,25 @@ class AdminController extends Controller
             'rejection_reason' => null,
         ]);
 
+        $complaintService->logAction(
+            $request->user(),
+            $user,
+            'approve_driver',
+            'Verified driving license and vehicle profile; approved driver application.'
+        );
+
         SystemNotification::notify(
             $user->id,
             'Driver Application Approved',
             'Congratulations! Your license and vehicle were verified. You can now post rides on Bracu Ride Share.',
-            'success'
+            'success',
+            'admin_action'
         );
 
-        return back()->with('success', "Approved driver {$user->name} ({$user->student_id}).");
+        return back()->with('success', "Approved driver {$user->name} ({$user->student_id}). Action logged.");
     }
 
-    public function rejectDriver(Request $request, User $user)
+    public function rejectDriver(Request $request, User $user, ComplaintService $complaintService)
     {
         if ($user->role !== 'driver') {
             return back()->with('error', 'Selected user is not a driver.');
@@ -46,14 +55,22 @@ class AdminController extends Controller
             'rejection_reason' => $validated['rejection_reason'],
         ]);
 
+        $complaintService->logAction(
+            $request->user(),
+            $user,
+            'reject_driver',
+            $validated['rejection_reason']
+        );
+
         SystemNotification::notify(
             $user->id,
             'Driver Application Rejected',
             'Reason: ' . $validated['rejection_reason'],
-            'danger'
+            'danger',
+            'admin_action'
         );
 
-        return back()->with('success', "Rejected driver application for {$user->name}.");
+        return back()->with('success', "Rejected driver application for {$user->name}. Action logged.");
     }
 
     public function storePickupPoint(Request $request)

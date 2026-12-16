@@ -1,20 +1,5 @@
 <?php
 
-/**
- * Model: CommuteSchedule (Module M1-4)
- *
- * What this file does:
- * Represents a shared commuting schedule entry in `commute_schedules`.
- *
- * Why it exists:
- * Allows Carpool Squad members to publish and share their weekly departure and
- * return schedules with their squad.
- *
- * How it connects with other modules:
- * - Belongs to `CarpoolSquad` (`squad_id`).
- * - Optionally belongs to `User` (`user_id`) who posted the schedule.
- */
-
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -48,6 +33,6 @@ class CommuteSchedule extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

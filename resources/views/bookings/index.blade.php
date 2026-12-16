@@ -2,9 +2,15 @@
 @section('title', 'My Bookings — Bracu Ride Share')
 
 @section('content')
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="fw-bold mb-0">Current & Past Bookings</h3>
-    <span class="badge bg-light text-dark border"><i class="bi bi-shield-lock-fill text-primary me-1"></i>Contact info visible only during active bookings</span>
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h3 class="fw-bold mb-0">Current &amp; Past Bookings</h3>
+        <small class="text-muted">Trusted Buddy &amp; Carpool Squad requests are prioritized at the top.</small>
+    </div>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <span class="badge bg-light text-dark border"><i class="bi bi-shield-lock-fill text-primary me-1"></i>Contact info visible only during active bookings</span>
+        <a href="{{ route('safety.index') }}" class="btn btn-outline-success btn-sm"><i class="bi bi-shield-check me-1"></i>Safety Center</a>
+    </div>
 </div>
 
 {{-- Current / Active Bookings --}}
@@ -14,27 +20,38 @@
         <table class="table align-middle mb-0">
             <thead class="table-light">
                 <tr>
-                    <th>Route & Departure</th>
+                    <th>Route &amp; Departure</th>
                     <th>{{ $user->isDriver() ? 'Rider & Contact' : 'Driver, Vehicle & Contact' }}</th>
-                    <th>Distance & Non-Profit Share</th>
+                    <th>Distance &amp; Non-Profit Share</th>
                     <th>Status</th>
-                    <th>Actions</th>
+                    <th>Actions &amp; Safety</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($currentBookings as $booking)
                     @php
                         $counterparty = $user->isDriver() ? $booking->rider : $booking->ride->driver;
+                        $isTrustedPeer = in_array($counterparty->id, $trustedPeerIds ?? [], true);
                     @endphp
-                    <tr>
+                    <tr class="{{ $isTrustedPeer ? 'table-primary' : '' }}">
                         <td>
                             <div class="fw-semibold">{{ $booking->ride->originPoint->name }} → {{ $booking->ride->destinationPoint->name }}</div>
                             <div class="small text-muted">{{ $booking->ride->departure_time->format('d M Y, h:i A') }}</div>
+                            @if($isTrustedPeer)
+                                <span class="badge bg-primary mt-1"><i class="bi bi-star-fill me-1"></i>Trusted Buddy / Squad Priority</span>
+                            @endif
                         </td>
                         <td>
-                            <div class="fw-semibold">{{ $counterparty->name }} ({{ $counterparty->student_id }})</div>
+                            <div class="fw-semibold">
+                                {{ $counterparty->name }} ({{ $counterparty->student_id }})
+                                @if(!$user->isDriver() && $booking->ride->driver_verified)
+                                    <span class="badge bg-success ms-1"><i class="bi bi-patch-check-fill me-1"></i>Verified</span>
+                                @endif
+                            </div>
                             @if(!$user->isDriver())
-                                <div class="small text-muted">{{ $booking->ride->vehicle_summary }}</div>
+                                <div class="small text-muted">
+                                    Plate: <code>{{ $booking->ride->vehicle_plate }}</code> • {{ $booking->ride->vehicle_summary }}
+                                </div>
                             @endif
                             <div class="small text-success mt-1">
                                 <i class="bi bi-telephone-fill me-1"></i>{{ $counterparty->phone }} •
@@ -76,6 +93,18 @@
                                     <input type="hidden" name="status" value="cancelled">
                                     <button class="btn btn-outline-secondary btn-sm">Cancel</button>
                                 </form>
+
+                                <form method="POST" action="{{ route('safety.bookings.share', $booking) }}">
+                                    @csrf
+                                    <button class="btn btn-outline-success btn-sm" title="Share driver, plate & route with emergency contact">
+                                        <i class="bi bi-share-fill"></i> Share
+                                    </button>
+                                </form>
+
+                                <a href="{{ route('complaints.index', ['reported_user_id' => $counterparty->id, 'booking_id' => $booking->id]) }}"
+                                   class="btn btn-outline-danger btn-sm" title="Report User">
+                                    <i class="bi bi-flag"></i>
+                                </a>
                             </div>
                         </td>
                     </tr>
@@ -94,11 +123,12 @@
         <table class="table align-middle mb-0">
             <thead class="table-light">
                 <tr>
-                    <th>Route & Date</th>
+                    <th>Route &amp; Date</th>
                     <th>{{ $user->isDriver() ? 'Rider' : 'Driver' }}</th>
                     <th>Contact Visibility</th>
-                    <th>Distance & Fare Share</th>
+                    <th>Distance &amp; Fare Share</th>
                     <th>Status</th>
+                    <th>Report</th>
                 </tr>
             </thead>
             <tbody>
@@ -122,9 +152,15 @@
                         </td>
                         <td>{{ $booking->distance_km }} km • ৳{{ number_format($booking->calculated_fare_share, 2) }}</td>
                         <td><span class="badge bg-secondary text-uppercase">{{ $booking->status }}</span></td>
+                        <td>
+                            <a href="{{ route('complaints.index', ['reported_user_id' => $counterparty->id, 'booking_id' => $booking->id]) }}"
+                               class="btn btn-outline-danger btn-sm">
+                                <i class="bi bi-flag me-1"></i>Report
+                            </a>
+                        </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="text-center text-muted py-4">No past bookings found.</td></tr>
+                    <tr><td colspan="6" class="text-center text-muted py-4">No past bookings found.</td></tr>
                 @endforelse
             </tbody>
         </table>
