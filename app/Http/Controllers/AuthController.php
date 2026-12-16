@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\SystemNotification;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Http\Request;
@@ -91,16 +90,6 @@ class AuthController extends Controller
                     'fuel_efficiency_km_per_unit' => $validated['fuel_efficiency_km_per_unit'],
                     'fuel_price_per_unit' => Vehicle::DEFAULT_FUEL_PRICES[$fuelType] ?? 135.00,
                 ]);
-
-                // Notify all admins about the new pending driver application
-                User::where('role', 'admin')->get()->each(function ($admin) use ($user) {
-                    SystemNotification::notify(
-                        $admin->id,
-                        'New Driver Application',
-                        "{$user->name} (ID: {$user->student_id}) submitted a driver application for review.",
-                        'warning'
-                    );
-                });
             }
 
             return $user;
@@ -129,13 +118,6 @@ class AuthController extends Controller
             'email_verified_at' => now(),
             'verification_token' => null,
         ]);
-
-        SystemNotification::notify(
-            $user->id,
-            'University Email Verified',
-            'Your BRACU student email has been verified successfully.',
-            'success'
-        );
 
         Auth::login($user);
         return $this->redirectByRole($user)->with('success', 'University email verified! Welcome to Bracu Ride Share.');

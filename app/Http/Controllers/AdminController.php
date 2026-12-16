@@ -7,13 +7,13 @@ use App\Models\Booking;
 use App\Models\PickupPoint;
 use App\Models\Ride;
 use App\Models\RouteDistance;
-use App\Models\SystemNotification;
 use App\Models\User;
+use App\Services\TrustScoreService;
 use Illuminate\Http\Request;
 
 class AdminController extends Controller
 {
-    public function approveDriver(User $user)
+    public function approveDriver(User $user, TrustScoreService $trustScoreService)
     {
         if ($user->role !== 'driver') {
             return back()->with('error', 'Selected user is not a driver.');
@@ -23,13 +23,7 @@ class AdminController extends Controller
             'driver_status' => 'approved',
             'rejection_reason' => null,
         ]);
-
-        SystemNotification::notify(
-            $user->id,
-            'Driver Application Approved',
-            'Congratulations! Your license and vehicle were verified. You can now post rides on Bracu Ride Share.',
-            'success'
-        );
+        $trustScoreService->recalculateForUser($user->fresh(), 'driver_approved');
 
         return back()->with('success', "Approved driver {$user->name} ({$user->student_id}).");
     }
@@ -48,13 +42,6 @@ class AdminController extends Controller
             'driver_status' => 'rejected',
             'rejection_reason' => $validated['rejection_reason'],
         ]);
-
-        SystemNotification::notify(
-            $user->id,
-            'Driver Application Rejected',
-            'Reason: ' . $validated['rejection_reason'],
-            'danger'
-        );
 
         return back()->with('success', "Rejected driver application for {$user->name}.");
     }

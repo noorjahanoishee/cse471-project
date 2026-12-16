@@ -29,6 +29,7 @@ class FareLedgerService
                     ? round($totalFare - $allocated, 2)
                     : round($totalFare * $booking->seats_booked / $totalSeats, 2));
             $allocated += $amount;
+            $payableAmount = round(max(0.0, $amount - (float) $booking->loyalty_discount_amount), 2);
 
             $ledger = FareLedger::firstOrCreate(
                 ['booking_id' => $booking->id],
@@ -37,7 +38,7 @@ class FareLedgerService
                     'driver_id' => $ride->driver_id,
                     'rider_id' => $booking->rider_id,
                     'total_fare' => $totalFare,
-                    'individual_amount' => $amount,
+                    'individual_amount' => $payableAmount,
                     'owed_by_user_id' => $booking->rider_id,
                     'owed_to_user_id' => $ride->driver_id,
                     'payment_status' => 'pending',

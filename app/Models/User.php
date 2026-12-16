@@ -25,6 +25,20 @@ class User extends Authenticatable
         'email_verified_at',
         'verification_token',
         'password',
+        'trust_score',
+        'trust_tier',
+        'is_verified_trusted',
+        'completed_trips_count',
+        'cancelled_trips_count',
+        'cancellation_rate',
+        'average_rating',
+        'ratings_count',
+        'complaints_count',
+        'trust_warning_message',
+        'trust_restricted_at',
+        'loyalty_preference',
+        'loyalty_cashback_balance',
+        'trust_evaluated_at',
     ];
 
     protected $hidden = [
@@ -39,6 +53,17 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'same_gender_only' => 'boolean',
+            'trust_score' => 'float',
+            'is_verified_trusted' => 'boolean',
+            'completed_trips_count' => 'integer',
+            'cancelled_trips_count' => 'integer',
+            'cancellation_rate' => 'float',
+            'average_rating' => 'float',
+            'ratings_count' => 'integer',
+            'complaints_count' => 'integer',
+            'trust_restricted_at' => 'datetime',
+            'loyalty_cashback_balance' => 'float',
+            'trust_evaluated_at' => 'datetime',
         ];
     }
 
@@ -82,11 +107,6 @@ class User extends Authenticatable
         return $this->hasMany(Booking::class, 'rider_id');
     }
 
-    public function systemNotifications()
-    {
-        return $this->hasMany(SystemNotification::class)->latest();
-    }
-
     public function paymentMethod()
     {
         return $this->hasOne(UserPaymentMethod::class);
@@ -100,6 +120,38 @@ class User extends Authenticatable
     public function fareLedgersAsRider()
     {
         return $this->hasMany(FareLedger::class, 'rider_id');
+    }
+
+    public function trustScoreLogs()
+    {
+        return $this->hasMany(TrustScoreLog::class)->latest();
+    }
+
+    public function loyaltyTransactions()
+    {
+        return $this->hasMany(LoyaltyTransaction::class)->latest();
+    }
+
+    public function isTrustedVerified(): bool
+    {
+        return (bool) $this->is_verified_trusted;
+    }
+
+    public function isTrustWarned(): bool
+    {
+        return $this->trust_tier === 'warned';
+    }
+
+    public function isTrustRestricted(): bool
+    {
+        return $this->trust_tier === 'restricted' || !is_null($this->trust_restricted_at);
+    }
+
+    public function isLoyalClient(): bool
+    {
+        return !$this->isTrustRestricted()
+            && (int) $this->completed_trips_count >= (int) config('trust.loyalty.min_completed_trips', 3)
+            && (float) $this->trust_score >= (float) config('trust.loyalty.min_trust_score', 75.0);
     }
 
     public function canViewPaymentDetailsOf(User $other): bool

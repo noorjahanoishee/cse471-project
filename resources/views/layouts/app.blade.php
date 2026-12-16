@@ -9,9 +9,9 @@
     <link href="{{ asset('css/app.css') }}" rel="stylesheet">
 </head>
 <body>
-<nav class="navbar navbar-expand-lg navbar-dark navbar-bracu shadow-sm mb-4">
+<nav class="navbar navbar-expand-xl navbar-dark navbar-bracu shadow-sm mb-4">
     <div class="container">
-        <a class="navbar-brand fw-bold" href="{{ route('home') }}">
+        <a class="navbar-brand fw-bold text-nowrap" href="{{ route('home') }}">
             <i class="bi bi-car-front-fill me-2"></i>Bracu Ride Share
         </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
@@ -48,75 +48,12 @@
                     <li class="nav-item">
                         <a class="nav-link" href="{{ route('profile.edit') }}">Profile & Vehicle</a>
                     </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ route('trust.index') }}">Trust & Loyalty</a>
+                    </li>
                 </ul>
 
-                @php
-                    $notifications = auth()->user()->systemNotifications()->visible()->take(5)->get();
-                    $unreadCount = auth()->user()->systemNotifications()->visible()->where('is_read', false)->count();
-                @endphp
-
                 <ul class="navbar-nav align-items-center gap-2">
-                    <li class="nav-item dropdown">
-                        <a class="nav-link position-relative" href="#" data-bs-toggle="dropdown" aria-label="Notifications, {{ $unreadCount }} unread">
-                            <i class="bi bi-bell-fill fs-5"></i>
-                            @if($unreadCount > 0)
-                                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-                                    {{ $unreadCount }}
-                                </span>
-                            @endif
-                        </a>
-                        <div class="dropdown-menu dropdown-menu-end p-2 shadow" style="min-width: 340px; max-width: min(94vw, 420px);">
-                            <div class="d-flex justify-content-between align-items-center px-2 pb-2 border-bottom">
-                                <strong class="small">System Notifications</strong>
-                                <div class="d-flex gap-2">
-                                @if($unreadCount > 0)
-                                    <form method="POST" action="{{ route('notifications.read') }}">
-                                        @csrf
-                                        <button class="btn btn-link btn-sm p-0 text-decoration-none">Mark all read</button>
-                                    </form>
-                                @endif
-                                    <form method="POST" action="{{ route('notifications.clear-all') }}">
-                                        @csrf
-                                        <button class="btn btn-link btn-sm p-0 text-decoration-none text-danger">Clear available</button>
-                                    </form>
-                                </div>
-                            </div>
-                            @forelse($notifications as $n)
-                                <div class="p-2 border-bottom {{ $n->is_read ? 'opacity-75' : 'bg-light' }}">
-                                    <div class="d-flex justify-content-between gap-2">
-                                        <div class="fw-semibold small">{{ $n->title }}</div>
-                                        @if($n->is_important)
-                                            <span class="badge bg-danger flex-shrink-0">Important</span>
-                                        @endif
-                                    </div>
-                                    <div class="text-muted small">{{ $n->message }}</div>
-                                    <div class="d-flex justify-content-between align-items-center mt-1">
-                                        <span class="small text-muted">{{ $n->created_at->diffForHumans() }}
-                                            @if(!$n->is_read)
-                                                · Unread
-                                            @endif
-                                        </span>
-                                        <div class="d-flex gap-2">
-                                            @if(!$n->is_read)
-                                                <form method="POST" action="{{ route('notifications.mark-read', $n) }}">
-                                                    @csrf
-                                                    <button class="btn btn-link btn-sm p-0 text-decoration-none">Acknowledge</button>
-                                                </form>
-                                            @endif
-                                            @if(!$n->is_important || $n->is_read)
-                                                <form method="POST" action="{{ route('notifications.clear', $n) }}">
-                                                    @csrf
-                                                    <button class="btn btn-link btn-sm p-0 text-decoration-none text-danger">Clear</button>
-                                                </form>
-                                            @endif
-                                        </div>
-                                    </div>
-                                </div>
-                            @empty
-                                <div class="p-3 text-center text-muted small">No notifications yet.</div>
-                            @endforelse
-                        </div>
-                    </li>
                     <li class="nav-item">
                         <span class="badge bg-light text-primary text-uppercase">{{ auth()->user()->role }}</span>
                     </li>
@@ -138,6 +75,16 @@
 </nav>
 
 <main class="container pb-5">
+    @auth
+        @if(auth()->user()->trust_warning_message)
+            <div class="alert {{ auth()->user()->isTrustRestricted() ? 'alert-danger' : 'alert-warning' }} d-flex justify-content-between align-items-center">
+                <div>
+                    <i class="bi bi-shield-exclamation me-2"></i>{{ auth()->user()->trust_warning_message }}
+                </div>
+                <a href="{{ route('trust.index') }}" class="btn btn-sm btn-outline-dark text-nowrap ms-3">View Trust Score</a>
+            </div>
+        @endif
+    @endauth
     @if(session('success'))
         <div class="alert alert-success alert-dismissible fade show">
             <i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}

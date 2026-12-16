@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Booking;
 use App\Models\PickupPoint;
 use App\Models\Ride;
-use App\Models\SystemNotification;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\FareCalculatorService;
@@ -32,10 +31,6 @@ class BookingManagementTest extends TestCase
             'status' => 'pending',
         ]);
         $this->assertDatabaseHas('rides', ['id' => $ride->id, 'available_seats' => 1]);
-        $this->assertDatabaseHas('system_notifications', [
-            'user_id' => $driver->id,
-            'title' => 'New booking request',
-        ]);
     }
 
     public function test_unexpected_booking_exception_is_not_converted_to_a_friendly_alert_and_rolls_back(): void
@@ -59,7 +54,6 @@ class BookingManagementTest extends TestCase
 
         $this->assertSame(0, Booking::where('ride_id', $ride->id)->count());
         $this->assertDatabaseHas('rides', ['id' => $ride->id, 'available_seats' => 2, 'status' => 'open']);
-        $this->assertSame(0, SystemNotification::where('event_key', 'booking_requested')->count());
     }
 
     public function test_duplicate_active_request_is_rejected_without_using_another_seat(): void
@@ -74,7 +68,6 @@ class BookingManagementTest extends TestCase
 
         $this->assertSame(1, Booking::where('ride_id', $ride->id)->where('rider_id', $rider->id)->count());
         $this->assertDatabaseHas('rides', ['id' => $ride->id, 'available_seats' => 1]);
-        $this->assertSame(1, SystemNotification::where('event_key', 'booking_requested')->count());
     }
 
     public function test_rider_cancellation_releases_the_reserved_seat(): void
@@ -108,8 +101,6 @@ class BookingManagementTest extends TestCase
         $this->assertSame('cancelled', $bookings[0]->status);
         $this->assertSame('pending', $bookings[1]->status);
         $this->assertDatabaseHas('rides', ['id' => $ride->id, 'available_seats' => 0, 'status' => 'full']);
-        $this->assertSame(2, SystemNotification::where('event_key', 'booking_requested')->count());
-        $this->assertCount(2, SystemNotification::where('user_id', $driver->id)->where('event_key', 'booking_requested')->pluck('dedupe_key')->unique());
     }
 
     public function test_booking_request_for_the_last_seat_rejects_later_requests(): void
@@ -153,7 +144,6 @@ class BookingManagementTest extends TestCase
             ->assertSessionHas('error', 'This ride is no longer available.');
 
         $this->assertSame(0, Booking::where('ride_id', $ride->id)->count());
-        $this->assertSame(0, SystemNotification::where('event_key', 'booking_requested')->count());
         $this->assertSame(2, $ride->fresh()->available_seats);
     }
 

@@ -27,7 +27,6 @@ class Ride extends Model
         'total_non_profit_cost',
         'vehicle_summary',
         'status',
-        'reminder_sent_at',
     ];
 
     protected function casts(): array
@@ -36,7 +35,6 @@ class Ride extends Model
             'departure_time' => 'datetime',
             'same_gender_only' => 'boolean',
             'schedule_date' => 'date',
-            'reminder_sent_at' => 'datetime',
         ];
     }
 

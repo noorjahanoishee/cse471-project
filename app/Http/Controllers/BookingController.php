@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
-use App\Models\SystemNotification;
 use App\Services\FareCalculatorService;
+use App\Services\LoyaltyService;
 use App\Services\SqliteImmediateTransaction;
+use App\Services\TrustScoreService;
 use Illuminate\Http\Request;
 
 class BookingController extends Controller
@@ -41,7 +42,9 @@ class BookingController extends Controller
         Request $request,
         Booking $booking,
         FareCalculatorService $fareCalculator,
-        SqliteImmediateTransaction $transaction
+        SqliteImmediateTransaction $transaction,
+        LoyaltyService $loyaltyService,
+        TrustScoreService $trustScoreService
     )
     {
         $user = $request->user();
@@ -50,7 +53,7 @@ class BookingController extends Controller
         ]);
         $newStatus = $validated['status'];
 
-        $transaction->run(function () use ($booking, $fareCalculator, $newStatus, $user): void {
+        $transaction->run(function () use ($booking, $fareCalculator, $loyaltyService, $trustScoreService, $newStatus, $user): void {
             $lockedBooking = Booking::query()->findOrFail($booking->id);
             $ride = $lockedBooking->ride()->with(['originPoint', 'destinationPoint'])->firstOrFail();
             $wasActive = $lockedBooking->isActive();
@@ -76,22 +79,16 @@ class BookingController extends Controller
                 $ride->save();
             }
 
-            $fareCalculator->recalculateRideBookingShares($ride);
+            if (in_array($newStatus, ['declined', 'cancelled'], true)) {
+                $loyaltyService->refundRedeemedCashback($lockedBooking->fresh());
+            }
 
-            $targetUserId = $user->id === $ride->driver_id ? $lockedBooking->rider_id : $ride->driver_id;
-            $label = match ($newStatus) {
-                'confirmed' => 'Booking accepted',
-                'declined' => 'Booking declined',
-                default => 'Booking cancelled',
-            };
-            SystemNotification::notifyOnce(
-                $targetUserId,
-                $label,
-                "Booking #{$lockedBooking->id} ({$ride->originPoint->name} to {$ride->destinationPoint->name}) is now {$newStatus}.",
-                'booking_' . $newStatus,
-                'booking-status:' . $lockedBooking->id . ':' . $newStatus,
-                $newStatus === 'confirmed' ? 'success' : 'warning'
-            );
+            $fareCalculator->recalculateRideBookingShares($ride);
+            $loyaltyService->syncDiscountsOnRide($ride);
+
+            if ($newStatus === 'cancelled') {
+                $trustScoreService->recalculateForUser($user->fresh(), 'booking_cancelled');
+            }
         });
 
         return back()->with('success', 'Booking status updated to ' . ucfirst($newStatus) . '.');

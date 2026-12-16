@@ -13,8 +13,20 @@ class Booking extends Model
         'seats_booked',
         'distance_km',
         'calculated_fare_share',
+        'loyalty_benefit_type',
+        'loyalty_discount_amount',
+        'cashback_awarded',
         'status',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'calculated_fare_share' => 'float',
+            'loyalty_discount_amount' => 'float',
+            'cashback_awarded' => 'float',
+        ];
+    }
 
     public function ride()
     {
@@ -34,6 +46,16 @@ class Booking extends Model
     public function fareLedger()
     {
         return $this->hasOne(FareLedger::class);
+    }
+
+    public function loyaltyTransactions()
+    {
+        return $this->hasMany(LoyaltyTransaction::class);
+    }
+
+    public function netFareShare(): float
+    {
+        return round(max(0.0, (float) $this->calculated_fare_share - (float) $this->loyalty_discount_amount), 2);
     }
 
     public function isActive(): bool

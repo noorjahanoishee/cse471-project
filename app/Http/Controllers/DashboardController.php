@@ -36,8 +36,22 @@ class DashboardController extends Controller
                 $query->whereHas('driver', fn ($q) => $q->where('gender', $user->gender));
             })
             ->orderBy('departure_time')
+            ->get()
+            ->sort(function (Ride $a, Ride $b): int {
+                $verifiedCmp = ((int) $b->driver->is_verified_trusted) <=> ((int) $a->driver->is_verified_trusted);
+                if ($verifiedCmp !== 0) {
+                    return $verifiedCmp;
+                }
+
+                $scoreCmp = ((float) $b->driver->trust_score) <=> ((float) $a->driver->trust_score);
+                if ($scoreCmp !== 0) {
+                    return $scoreCmp;
+                }
+
+                return $a->departure_time->timestamp <=> $b->departure_time->timestamp;
+            })
             ->take(6)
-            ->get();
+            ->values();
 
         return view('dashboards.rider', compact('user', 'activeBookingsCount', 'availableRides'));
     }

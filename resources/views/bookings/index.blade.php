@@ -45,7 +45,10 @@
                             @endif
                         </td>
                         <td>
-                            <div>{{ $booking->distance_km }} km • <strong class="text-success">৳{{ number_format($booking->calculated_fare_share, 2) }}</strong></div>
+                            <div>{{ $booking->distance_km }} km • <strong class="text-success">৳{{ number_format($booking->netFareShare(), 2) }}</strong></div>
+                            @if($booking->loyalty_discount_amount > 0)
+                                <div class="small text-success">Loyalty saved ৳{{ number_format($booking->loyalty_discount_amount, 2) }} (base ৳{{ number_format($booking->calculated_fare_share, 2) }})</div>
+                            @endif
                             <div class="small text-muted">Total Ride: ৳{{ number_format($booking->ride->total_non_profit_cost, 2) }}</div>
                         </td>
                         <td>

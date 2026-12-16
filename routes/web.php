@@ -6,9 +6,9 @@ use App\Http\Controllers\BookingController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FareCalculatorController;
 use App\Http\Controllers\FareLedgerController;
-use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RideController;
+use App\Http\Controllers\TrustScoreController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -28,10 +28,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/email/verify', [AuthController::class, 'showVerificationNotice'])->name('verification.notice');
     Route::get('/email/verify/{token}', [AuthController::class, 'verifyEmail'])->name('verification.verify');
-    Route::post('/notifications/read', [NotificationController::class, 'markAllRead'])->name('notifications.read');
-    Route::post('/notifications/clear', [NotificationController::class, 'clearAll'])->name('notifications.clear-all');
-    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.mark-read');
-    Route::post('/notifications/{notification}/clear', [NotificationController::class, 'clear'])->name('notifications.clear');
 });
 
 // Verified Authenticated Routes
@@ -58,6 +54,7 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/pickup-points/{pickupPoint}', [AdminController::class, 'updatePickupPoint'])->name('pickup-points.update');
         Route::delete('/pickup-points/{pickupPoint}', [AdminController::class, 'destroyPickupPoint'])->name('pickup-points.destroy');
         Route::post('/route-distances', [AdminController::class, 'storeRouteDistance'])->name('route-distances.store');
+        Route::post('/trust/{user}/recalculate', [TrustScoreController::class, 'recalculateForUser'])->name('trust.recalculate');
     });
 
     // Module 1 Feature 2: User Profile & Vehicle Management
@@ -73,6 +70,11 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('/bookings/{booking}/status', [BookingController::class, 'updateStatus'])->name('bookings.status');
     Route::get('/fare-ledger', [FareLedgerController::class, 'index'])->name('fare-ledger.index');
     Route::patch('/fare-ledger/{fareLedger}/settle', [FareLedgerController::class, 'settle'])->name('fare-ledger.settle');
+
+    // Module 3 Feature 3: Trust Score, Verified Badge & Loyal Client Cashback / Discount
+    Route::get('/trust-score', [TrustScoreController::class, 'index'])->name('trust.index');
+    Route::post('/trust-score/refresh', [TrustScoreController::class, 'refresh'])->name('trust.refresh');
+    Route::put('/trust-score/loyalty-preference', [TrustScoreController::class, 'updateLoyaltyPreference'])->name('trust.loyalty-preference');
 
     // Module 2 Feature 2: Non-Profit Distance-Based Fare Estimator & Cost-Split Calculator
     Route::get('/fare-calculator', [FareCalculatorController::class, 'index'])->name('calculator.index');

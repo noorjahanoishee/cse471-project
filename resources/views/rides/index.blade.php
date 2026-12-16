@@ -56,6 +56,11 @@
                 @endif
                 <div class="small mb-2">
                     <strong>Driver:</strong> {{ $ride->driver->name }}
+                    @if($ride->driver->isTrustedVerified())
+                        <span class="badge bg-success ms-1"><i class="bi bi-patch-check-fill me-1"></i>Verified ({{ number_format($ride->driver->trust_score, 0) }})</span>
+                    @else
+                        <span class="badge bg-light text-dark border ms-1">Trust {{ number_format($ride->driver->trust_score, 0) }}</span>
+                    @endif
                     @if($user->canViewContactOf($ride->driver))
                         <span class="text-success ms-1">({{ $ride->driver->phone }})</span>
                     @else
@@ -85,6 +90,18 @@
                                     <option value="{{ $ride->origin_point_id }}">{{ $ride->originPoint->display_label }}</option>
                                 @endforelse
                             </select>
+                            @if($user->isLoyalClient() || $user->loyalty_cashback_balance > 0)
+                                <select class="form-select form-select-sm mb-2" name="loyalty_benefit" aria-label="Loyalty benefit">
+                                    <option value="auto">Loyalty: Auto ({{ ucfirst($user->loyalty_preference) }})</option>
+                                    @if($user->isLoyalClient())
+                                        <option value="discount">Apply {{ config('trust.loyalty.discount_rate') * 100 }}% Loyal Discount</option>
+                                        <option value="cashback">Earn {{ config('trust.loyalty.cashback_rate') * 100 }}% Cashback</option>
+                                    @endif
+                                    @if($user->loyalty_cashback_balance > 0)
+                                        <option value="cashback_redeem">Redeem Cashback (৳{{ number_format($user->loyalty_cashback_balance, 2) }})</option>
+                                    @endif
+                                </select>
+                            @endif
                             <button class="btn btn-primary btn-sm">Request Seat</button>
                         </form>
                     @endif

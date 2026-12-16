@@ -8,14 +8,14 @@ use App\Models\Ride;
 use App\Models\RideSchedule;
 use App\Models\RideStop;
 use App\Models\RouteDistance;
-use App\Models\SystemNotification;
 use App\Services\FareCalculatorService;
 use App\Services\FareLedgerService;
+use App\Services\LoyaltyService;
 use App\Services\SqliteImmediateTransaction;
+use App\Services\TrustScoreService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 
 class RideController extends Controller
 {
@@ -39,7 +39,21 @@ class RideController extends Controller
                     return false;
                 }
                 return true;
-            });
+            })
+            ->sort(function (Ride $a, Ride $b): int {
+                $verifiedCmp = ((int) $b->driver->is_verified_trusted) <=> ((int) $a->driver->is_verified_trusted);
+                if ($verifiedCmp !== 0) {
+                    return $verifiedCmp;
+                }
+
+                $scoreCmp = ((float) $b->driver->trust_score) <=> ((float) $a->driver->trust_score);
+                if ($scoreCmp !== 0) {
+                    return $scoreCmp;
+                }
+
+                return $a->departure_time->timestamp <=> $b->departure_time->timestamp;
+            })
+            ->values();
 
         return view('rides.index', compact('rides', 'pickupPoints', 'user'));
     }
@@ -47,6 +61,9 @@ class RideController extends Controller
     public function create(Request $request)
     {
         $user = $request->user()->load('vehicle');
+        if ($user->isTrustRestricted()) {
+            return redirect()->route('trust.index')->with('error', $user->trust_warning_message ?: 'Your account is restricted from posting rides due to a low trust score.');
+        }
         if (!$user->vehicle) {
             return redirect()->route('profile.edit')->with('error', 'Please configure your vehicle details before posting a ride.');
         }
@@ -65,6 +82,9 @@ class RideController extends Controller
     public function store(Request $request, FareCalculatorService $fareCalculator)
     {
         $user = $request->user()->load('vehicle');
+        if ($user->isTrustRestricted()) {
+            return redirect()->route('trust.index')->with('error', $user->trust_warning_message ?: 'Your account is restricted from posting rides due to a low trust score.');
+        }
         $vehicle = $user->vehicle;
 
         if (!$vehicle) {
@@ -200,12 +220,8 @@ class RideController extends Controller
             $changed[] = 'pickup stop order';
         }
 
-        $changeEventId = (string) Str::uuid();
-        DB::transaction(function () use ($ride, $fareCalculator, $validated, $hasStopInput, $newOrderedStops, $changed, $changeEventId, $departureTimeChanged): void {
+        DB::transaction(function () use ($ride, $fareCalculator, $validated, $hasStopInput, $newOrderedStops): void {
             $ride->departure_time = $validated['departure_time'];
-            if ($departureTimeChanged) {
-                $ride->reminder_sent_at = null;
-            }
             $ride->toll_cost = $validated['toll_cost'];
             $ride->fare_method = $validated['fare_method'];
             $ride->price_per_seat = $validated['fare_method'] === 'driver_price' ? $validated['price_per_seat'] : null;
@@ -226,66 +242,56 @@ class RideController extends Controller
                     RideStop::create(['ride_id' => $ride->id, 'pickup_point_id' => $pickupPointId, 'stop_order' => $index + 1]);
                 }
             }
-
-            if ($changed) {
-                $details = implode(', ', $changed);
-                $ride->bookings()->where('status', 'confirmed')->get()->each(function (Booking $booking) use ($details, $ride, $changeEventId): void {
-                    SystemNotification::notifyOnce(
-                        $booking->rider_id,
-                        'Ride details changed',
-                        "Your confirmed ride #{$ride->id} changed: {$details}. Departure is now {$ride->departure_time->format('d M Y, h:i A')}.",
-                        'ride_changed',
-                        'ride-change:' . $ride->id . ':' . $changeEventId . ':user:' . $booking->rider_id,
-                        'warning'
-                    );
-                });
-            }
         });
 
-        return back()->with('success', $changed ? 'Ride updated and confirmed riders notified.' : 'Ride details saved.');
+        return back()->with('success', $changed ? 'Ride details updated.' : 'Ride details saved.');
     }
 
-    public function cancel(Request $request, Ride $ride, SqliteImmediateTransaction $transaction)
+    public function cancel(Request $request, Ride $ride, SqliteImmediateTransaction $transaction, LoyaltyService $loyaltyService, TrustScoreService $trustScoreService)
     {
         abort_unless($ride->driver_id === $request->user()->id, 403);
-        $transaction->run(function () use ($ride): void {
+        $transaction->run(function () use ($ride, $loyaltyService, $trustScoreService): void {
             $ride->refresh();
             abort_unless(in_array($ride->status, ['open', 'full'], true), 409, 'This ride is no longer active.');
-            $confirmedRiders = $ride->bookings()->where('status', 'confirmed')->get();
+            $activeBookings = $ride->bookings()->whereIn('status', ['pending', 'confirmed'])->get();
             $ride->bookings()->whereIn('status', ['pending', 'confirmed'])->update(['status' => 'cancelled', 'updated_at' => now()]);
             $ride->update(['status' => 'cancelled', 'available_seats' => 0]);
 
-            foreach ($confirmedRiders as $booking) {
-                SystemNotification::notifyOnce(
-                    $booking->rider_id,
-                    'Ride cancelled by driver',
-                    "Ride #{$ride->id} departing {$ride->departure_time->format('d M Y, h:i A')} was cancelled by the driver.",
-                    'ride_cancelled',
-                    'ride-cancelled:' . $ride->id . ':user:' . $booking->rider_id,
-                    'danger',
-                    true
-                );
+            foreach ($activeBookings as $booking) {
+                $loyaltyService->refundRedeemedCashback($booking->fresh());
+            }
+
+            if ($ride->driver) {
+                $trustScoreService->recalculateForUser($ride->driver, 'ride_cancelled');
             }
         });
 
-        return back()->with('success', 'Ride cancelled and confirmed riders notified.');
+        return back()->with('success', 'Ride cancelled.');
     }
 
-    public function complete(Request $request, Ride $ride, SqliteImmediateTransaction $transaction, FareLedgerService $ledgerService)
+    public function complete(Request $request, Ride $ride, SqliteImmediateTransaction $transaction, FareLedgerService $ledgerService, LoyaltyService $loyaltyService, TrustScoreService $trustScoreService)
     {
         abort_unless($ride->driver_id === $request->user()->id, 403);
         abort_if($ride->departure_time->isFuture(), 422, 'A ride cannot be completed before its departure time.');
-        $transaction->run(function () use ($ride, $ledgerService): void {
+        $transaction->run(function () use ($ride, $ledgerService, $loyaltyService, $trustScoreService): void {
             $ride->refresh();
             abort_unless(in_array($ride->status, ['open', 'full'], true), 409, 'This ride cannot be completed.');
-            $confirmedBookings = $ride->bookings()->where('status', 'confirmed')->get();
+            $confirmedBookings = $ride->bookings()->where('status', 'confirmed')->with('rider')->get();
             $ride->bookings()->where('status', 'pending')->update(['status' => 'cancelled', 'updated_at' => now()]);
             $ride->bookings()->where('status', 'confirmed')->update(['status' => 'completed', 'updated_at' => now()]);
             $ride->update(['status' => 'completed', 'available_seats' => 0]);
             $ledgerService->recordCompletedRide($ride);
 
+            if ($ride->driver) {
+                $trustScoreService->recalculateForUser($ride->driver, 'ride_completed');
+            }
+
             foreach ($confirmedBookings as $booking) {
-                SystemNotification::notify($booking->rider_id, 'Ride completed', "Ride #{$ride->id} is complete. Review your fare record.", 'success');
+                $freshBooking = $booking->fresh();
+                if ($freshBooking->rider) {
+                    $loyaltyService->awardCompletionCashback($freshBooking);
+                    $trustScoreService->recalculateForUser($freshBooking->rider, 'ride_completed');
+                }
             }
         });
 
@@ -296,7 +302,8 @@ class RideController extends Controller
         Request $request,
         Ride $ride,
         FareCalculatorService $fareCalculator,
-        SqliteImmediateTransaction $transaction
+        SqliteImmediateTransaction $transaction,
+        LoyaltyService $loyaltyService
     )
     {
         $user = $request->user();
@@ -308,18 +315,23 @@ class RideController extends Controller
 
         $validated = $request->validate([
             'pickup_point_id' => ['nullable', 'integer', 'exists:pickup_points,id'],
+            'loyalty_benefit' => ['nullable', 'in:auto,discount,cashback,cashback_redeem,none'],
         ]);
 
-        $error = $transaction->run(function () use ($ride, $user, $fareCalculator, $validated): ?string {
+        $error = $transaction->run(function () use ($ride, $user, $fareCalculator, $loyaltyService, $validated): ?string {
             $freshRide = Ride::query()->with('driver')->findOrFail($ride->id);
+            $freshUser = $user->fresh();
 
-            if ($freshRide->driver_id === $user->id) {
+            if ($freshRide->driver_id === $freshUser->id) {
                 return 'You cannot book your own ride.';
             }
-            if ($freshRide->same_gender_only && $freshRide->driver->gender !== $user->gender) {
+            if ($freshUser->isTrustRestricted()) {
+                return $freshUser->trust_warning_message ?: 'Your account is currently restricted due to a low trust score.';
+            }
+            if ($freshRide->same_gender_only && $freshRide->driver->gender !== $freshUser->gender) {
                 return 'This ride is restricted to same-gender riders.';
             }
-            if (Booking::query()->where('ride_id', $freshRide->id)->where('rider_id', $user->id)->whereIn('status', ['pending', 'confirmed'])->exists()) {
+            if (Booking::query()->where('ride_id', $freshRide->id)->where('rider_id', $freshUser->id)->whereIn('status', ['pending', 'confirmed'])->exists()) {
                 return 'You already have an active booking for this ride. You cannot book it again.';
             }
             if ($freshRide->status === 'full' || ($freshRide->status === 'open' && $freshRide->available_seats < 1)) {
@@ -346,7 +358,7 @@ class RideController extends Controller
 
             $booking = Booking::create([
                 'ride_id' => $freshRide->id,
-                'rider_id' => $user->id,
+                'rider_id' => $freshUser->id,
                 'pickup_point_id' => $pickupPointId,
                 'seats_booked' => 1,
                 'distance_km' => $freshRide->distance_km,
@@ -355,14 +367,8 @@ class RideController extends Controller
             ]);
 
             $fareCalculator->recalculateRideBookingShares($freshRide);
-            SystemNotification::notifyOnce(
-                $freshRide->driver_id,
-                'New booking request',
-                "{$user->name} requested a seat on your ride from {$freshRide->originPoint->name} to {$freshRide->destinationPoint->name}.",
-                'booking_requested',
-                'booking-request:' . $booking->id,
-                'info'
-            );
+            $loyaltyService->applyBookingBenefit($freshUser, $freshRide, $booking, $validated['loyalty_benefit'] ?? 'auto');
+            $loyaltyService->syncDiscountsOnRide($freshRide);
 
             return null;
         });
