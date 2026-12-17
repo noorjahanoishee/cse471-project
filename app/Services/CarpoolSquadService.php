@@ -1,26 +1,10 @@
 <?php
 
 /**
-<<<<<<< HEAD
- * Service: CarpoolSquadService (Module M1-4)
- *
- * What this file does:
- * Handles business logic for trusted buddies, carpool squads, member invitations
- * and removals, and shared commuting schedules.
- *
- * Why it exists:
- * Separates squad and buddy management rules from `BuddyController` and
- * `CarpoolSquadController`, keeping controllers lightweight and easy to explain.
- *
- * How it connects with other modules:
- * - Called by `BuddyController` and `CarpoolSquadController` (M1-4).
- * - Uses `Buddy`, `CarpoolSquad`, `SquadMember`, and `CommuteSchedule` models.
-=======
  * Service: CarpoolSquadService (Module 1 Feature 4)
  *
  * Handles business logic for trusted buddies, private carpool squads,
  * member invitations, shared commuting schedules, and trusted peer priority.
->>>>>>> origin/main
  */
 
 namespace App\Services;
@@ -29,27 +13,16 @@ use App\Models\Buddy;
 use App\Models\CarpoolSquad;
 use App\Models\CommuteSchedule;
 use App\Models\SquadMember;
-<<<<<<< HEAD
-=======
 use App\Models\SystemNotification;
->>>>>>> origin/main
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use InvalidArgumentException;
 
 class CarpoolSquadService
 {
-<<<<<<< HEAD
-    // ==================== Trusted Buddy Operations ====================
-
-    public function getAllBuddies(?int $userId = null): Collection
-    {
-        $query = Buddy::query()->orderByDesc('created_at');
-=======
     public function getAllBuddies(?int $userId = null): Collection
     {
         $query = Buddy::with('buddyUser')->orderByDesc('created_at');
->>>>>>> origin/main
 
         if ($userId !== null) {
             $query->where('user_id', $userId);
@@ -60,27 +33,6 @@ class CarpoolSquadService
 
     public function createBuddy(array $data): Buddy
     {
-<<<<<<< HEAD
-        return Buddy::create([
-            'user_id'     => $data['user_id'] ?? null,
-            'name'        => $data['name'],
-            'phone'       => $data['phone'],
-            'pickup_area' => $data['pickup_area'],
-            'is_trusted'  => $data['is_trusted'] ?? true,
-        ]);
-    }
-
-    public function updateBuddy(Buddy $buddy, array $data): Buddy
-    {
-        $buddy->update([
-            'name'        => $data['name'],
-            'phone'       => $data['phone'],
-            'pickup_area' => $data['pickup_area'],
-            'is_trusted'  => $data['is_trusted'] ?? $buddy->is_trusted,
-        ]);
-
-        return $buddy->fresh();
-=======
         $buddyUser = null;
         if (!empty($data['buddy_user_id'])) {
             $buddyUser = User::find($data['buddy_user_id']);
@@ -93,9 +45,9 @@ class CarpoolSquadService
         $buddy = Buddy::create([
             'user_id' => $data['user_id'],
             'buddy_user_id' => $buddyUser?->id,
-            'name' => $data['name'] ?: ($buddyUser?->name ?? 'Trusted Peer'),
-            'phone' => $data['phone'] ?: ($buddyUser?->phone ?? ''),
-            'pickup_area' => $data['pickup_area'] ?: ($buddyUser?->home_area ?? 'BRACU'),
+            'name' => ($data['name'] ?? '') ?: ($buddyUser?->name ?? 'Trusted Peer'),
+            'phone' => ($data['phone'] ?? '') ?: ($buddyUser?->phone ?? ''),
+            'pickup_area' => ($data['pickup_area'] ?? '') ?: ($buddyUser?->home_area ?? 'BRACU'),
             'neighborhood_building' => $data['neighborhood_building'] ?? null,
             'is_trusted' => $data['is_trusted'] ?? true,
         ]);
@@ -112,7 +64,6 @@ class CarpoolSquadService
         }
 
         return $buddy;
->>>>>>> origin/main
     }
 
     public function deleteBuddy(Buddy $buddy): void
@@ -120,19 +71,6 @@ class CarpoolSquadService
         $buddy->delete();
     }
 
-<<<<<<< HEAD
-    // ==================== Carpool Squad Operations ====================
-
-    public function getAllSquads(?int $creatorId = null): Collection
-    {
-        $query = CarpoolSquad::with([
-            'members' => fn ($q) => $q->where('status', '!=', 'removed'),
-            'schedules' => fn ($q) => $q->where('is_active', true),
-        ])->orderByDesc('created_at');
-
-        if ($creatorId !== null) {
-            $query->where('creator_id', $creatorId);
-=======
     public function getAllSquads(?int $userId = null): Collection
     {
         $query = CarpoolSquad::with([
@@ -148,7 +86,6 @@ class CarpoolSquadService
                         $mq->where('user_id', $userId)->where('status', '!=', 'removed');
                     });
             });
->>>>>>> origin/main
         }
 
         return $query->get();
@@ -156,14 +93,6 @@ class CarpoolSquadService
 
     public function createSquad(array $data): CarpoolSquad
     {
-<<<<<<< HEAD
-        $creatorId = $data['creator_id'] ?? 1;
-        $creator = User::find($creatorId);
-
-        $squad = CarpoolSquad::create([
-            'creator_id'  => $creatorId,
-            'name'        => $data['name'],
-=======
         $creatorId = (int) $data['creator_id'];
         $creator = User::findOrFail($creatorId);
 
@@ -171,23 +100,11 @@ class CarpoolSquadService
             'creator_id' => $creatorId,
             'name' => $data['name'],
             'neighborhood' => $data['neighborhood'] ?? $creator->home_area,
->>>>>>> origin/main
             'pickup_area' => $data['pickup_area'],
             'destination' => $data['destination'],
             'description' => $data['description'] ?? null,
         ]);
 
-<<<<<<< HEAD
-        // Automatically add the creator as the squad leader
-        SquadMember::create([
-            'squad_id'     => $squad->id,
-            'user_id'      => $creatorId,
-            'member_name'  => $creator?->name ?? 'Squad Creator',
-            'member_phone' => null,
-            'role'         => 'leader',
-            'status'       => 'accepted',
-            'invited_at'   => now(),
-=======
         SquadMember::create([
             'squad_id' => $squad->id,
             'user_id' => $creatorId,
@@ -196,55 +113,26 @@ class CarpoolSquadService
             'role' => 'leader',
             'status' => 'accepted',
             'invited_at' => now(),
->>>>>>> origin/main
         ]);
 
         return $squad->load(['members', 'schedules']);
     }
 
-<<<<<<< HEAD
-    public function updateSquad(CarpoolSquad $squad, array $data): CarpoolSquad
-    {
-        $squad->update([
-            'name'        => $data['name'],
-            'pickup_area' => $data['pickup_area'],
-            'destination' => $data['destination'],
-            'description' => $data['description'] ?? $squad->description,
-        ]);
-
-        return $squad->fresh(['members', 'schedules']);
-    }
-
-=======
->>>>>>> origin/main
     public function deleteSquad(CarpoolSquad $squad): void
     {
         $squad->delete();
     }
 
-<<<<<<< HEAD
-    // ==================== Squad Member Invite / Remove ====================
-
-=======
->>>>>>> origin/main
     public function inviteMember(CarpoolSquad $squad, array $data): SquadMember
     {
         $memberName = $data['member_name'] ?? null;
         $memberPhone = $data['member_phone'] ?? null;
-<<<<<<< HEAD
-=======
         $linkedUserId = !empty($data['user_id']) ? (int) $data['user_id'] : null;
->>>>>>> origin/main
 
         if (!empty($data['buddy_id'])) {
             $buddy = Buddy::findOrFail($data['buddy_id']);
             $memberName = $buddy->name;
             $memberPhone = $buddy->phone;
-<<<<<<< HEAD
-
-            $alreadyActive = SquadMember::where('squad_id', $squad->id)
-                ->where('buddy_id', $buddy->id)
-=======
             $linkedUserId = $buddy->buddy_user_id;
 
             $alreadyActive = SquadMember::where('squad_id', $squad->id)
@@ -254,23 +142,16 @@ class CarpoolSquadService
                         $q->orWhere('user_id', $linkedUserId);
                     }
                 })
->>>>>>> origin/main
                 ->where('status', '!=', 'removed')
                 ->exists();
 
             if ($alreadyActive) {
                 throw new InvalidArgumentException('This buddy is already invited or in the squad.');
             }
-<<<<<<< HEAD
-        } elseif (!empty($data['user_id'])) {
-            $user = User::findOrFail($data['user_id']);
-            $memberName = $memberName ?? $user->name;
-=======
         } elseif ($linkedUserId) {
             $user = User::findOrFail($linkedUserId);
             $memberName = $memberName ?: $user->name;
             $memberPhone = $memberPhone ?: $user->phone;
->>>>>>> origin/main
 
             $alreadyActive = SquadMember::where('squad_id', $squad->id)
                 ->where('user_id', $user->id)
@@ -278,22 +159,6 @@ class CarpoolSquadService
                 ->exists();
 
             if ($alreadyActive) {
-<<<<<<< HEAD
-                throw new InvalidArgumentException('This user is already invited or in the squad.');
-            }
-        }
-
-        return SquadMember::create([
-            'squad_id'     => $squad->id,
-            'buddy_id'     => $data['buddy_id'] ?? null,
-            'user_id'      => $data['user_id'] ?? null,
-            'member_name'  => $memberName ?? 'Invited Member',
-            'member_phone' => $memberPhone,
-            'role'         => $data['role'] ?? 'member',
-            'status'       => 'invited',
-            'invited_at'   => now(),
-        ]);
-=======
                 throw new InvalidArgumentException('This student is already invited or in the squad.');
             }
         }
@@ -320,7 +185,6 @@ class CarpoolSquadService
         }
 
         return $member;
->>>>>>> origin/main
     }
 
     public function acceptInvite(CarpoolSquad $squad, SquadMember $member): SquadMember
@@ -343,31 +207,6 @@ class CarpoolSquadService
         $member->update(['status' => 'removed']);
     }
 
-<<<<<<< HEAD
-    // ==================== Shared Commuting Schedules ====================
-
-    public function shareSchedule(CarpoolSquad $squad, array $data): CommuteSchedule
-    {
-        return CommuteSchedule::create([
-            'squad_id'       => $squad->id,
-            'user_id'        => $data['user_id'] ?? 1,
-            'day_of_week'    => $data['day_of_week'],
-            'departure_time' => $data['departure_time'],
-            'return_time'    => $data['return_time'] ?? null,
-            'pickup_point'   => $data['pickup_point'],
-            'destination'    => $data['destination'],
-            'notes'          => $data['notes'] ?? null,
-            'is_active'      => true,
-        ]);
-    }
-
-    public function getSquadSchedules(CarpoolSquad $squad): Collection
-    {
-        return $squad->schedules()
-            ->where('is_active', true)
-            ->orderBy('departure_time')
-            ->get();
-=======
     public function shareSchedule(CarpoolSquad $squad, array $data): CommuteSchedule
     {
         $schedule = CommuteSchedule::create([
@@ -382,7 +221,6 @@ class CarpoolSquadService
             'is_active' => true,
         ]);
 
-        // Notify other squad members who have registered accounts
         $squad->members()
             ->where('status', 'accepted')
             ->whereNotNull('user_id')
@@ -400,7 +238,6 @@ class CarpoolSquadService
             });
 
         return $schedule;
->>>>>>> origin/main
     }
 
     public function deleteSchedule(CarpoolSquad $squad, CommuteSchedule $schedule): void
@@ -411,8 +248,6 @@ class CarpoolSquadService
 
         $schedule->delete();
     }
-<<<<<<< HEAD
-=======
 
     /**
      * Returns registered user IDs of trusted buddies and accepted co-members in shared carpool squads.
@@ -445,5 +280,4 @@ class CarpoolSquadService
 
         return array_values(array_unique(array_map('intval', array_merge($buddyUserIds, $squadPeerIds))));
     }
->>>>>>> origin/main
 }

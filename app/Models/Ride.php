@@ -9,6 +9,8 @@ class Ride extends Model
 {
     protected $fillable = [
         'driver_id',
+        'schedule_id',
+        'schedule_date',
         'vehicle_id',
         'origin_point_id',
         'destination_point_id',
@@ -16,6 +18,8 @@ class Ride extends Model
         'total_seats',
         'available_seats',
         'same_gender_only',
+        'fare_method',
+        'price_per_seat',
         'distance_km',
         'fuel_efficiency_snapshot',
         'fuel_price_snapshot',
@@ -31,6 +35,7 @@ class Ride extends Model
         return [
             'departure_time' => 'datetime',
             'same_gender_only' => 'boolean',
+            'schedule_date' => 'date',
         ];
     }
 
@@ -59,6 +64,16 @@ class Ride extends Model
         return $this->hasMany(Booking::class);
     }
 
+    public function schedule()
+    {
+        return $this->belongsTo(RideSchedule::class, 'schedule_id');
+    }
+
+    public function stops()
+    {
+        return $this->hasMany(RideStop::class)->orderBy('stop_order');
+    }
+
     public function activeBookings()
     {
         return $this->hasMany(Booking::class)->whereIn('status', ['pending', 'confirmed']);
@@ -69,8 +84,13 @@ class Ride extends Model
      */
     public function currentPerSeatCost(int $additionalSeats = 0): float
     {
+        if ($this->fare_method === 'driver_price') {
+            return round((float) $this->attributes['price_per_seat'], 2);
+        }
+
         $bookedSeats = (int) $this->bookings()->whereIn('status', ['pending', 'confirmed'])->sum('seats_booked');
         $divisor = max(1, $bookedSeats + $additionalSeats);
+
         return round((float) $this->total_non_profit_cost / $divisor, 2);
     }
 
@@ -80,11 +100,7 @@ class Ride extends Model
     public function scopeUpcomingAvailable(Builder $query): Builder
     {
         return $query
-<<<<<<< HEAD
-            ->with(['driver', 'originPoint', 'destinationPoint'])
-=======
             ->with(['driver', 'vehicle', 'originPoint', 'destinationPoint'])
->>>>>>> origin/main
             ->where('status', 'open')
             ->where('available_seats', '>', 0)
             ->where('departure_time', '>', now());
@@ -105,8 +121,12 @@ class Ride extends Model
         return $this->departure_time ? $this->departure_time->format('Y-m-d') : '';
     }
 
-    public function getPricePerSeatAttribute(): float
+    public function getPricePerSeatAttribute($value): float
     {
+        if (($this->attributes['fare_method'] ?? null) === 'driver_price' && $value !== null) {
+            return round((float) $value, 2);
+        }
+
         return $this->currentPerSeatCost(1);
     }
 
@@ -117,11 +137,13 @@ class Ride extends Model
 
     public function getDriverRatingAttribute(): float
     {
-<<<<<<< HEAD
-        return $this->driver ? $this->driver->averageRating() : 0.0;
-=======
-        return 4.80;
->>>>>>> origin/main
+        if ($this->driver && $this->driver->ratingCount() > 0) {
+            return $this->driver->averageRating();
+        }
+
+        return $this->driver && $this->driver->average_rating !== null
+            ? (float) $this->driver->average_rating
+            : 0.0;
     }
 
     public function getVehicleInfoAttribute(): string
@@ -129,8 +151,6 @@ class Ride extends Model
         return $this->vehicle_summary ?: 'Carpool Vehicle';
     }
 
-<<<<<<< HEAD
-=======
     public function getVehiclePlateAttribute(): string
     {
         if ($this->vehicle?->plate_number) {
@@ -146,10 +166,9 @@ class Ride extends Model
 
     public function getDriverVerifiedAttribute(): bool
     {
-        return (bool) $this->driver?->isApprovedDriver();
+        return (bool) ($this->driver?->isTrustedVerified() || $this->driver?->isApprovedDriver());
     }
 
->>>>>>> origin/main
     public function getGenderPreferenceAttribute(): string
     {
         if (!$this->same_gender_only) {

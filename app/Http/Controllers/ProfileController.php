@@ -11,8 +11,7 @@ class ProfileController extends Controller
 {
     public function edit(Request $request)
     {
-        $user = $request->user()->load('vehicle');
-<<<<<<< HEAD
+        $user = $request->user()->load(['vehicle', 'paymentMethod']);
         $averageRating = $user->averageRating();
         $ratingCount = $user->ratingCount();
         $receivedRatings = $user->approvedRatingsReceived()
@@ -20,18 +19,13 @@ class ProfileController extends Controller
             ->latest()
             ->take(10)
             ->get();
-=======
->>>>>>> origin/main
 
         return view('profile.edit', [
             'user' => $user,
             'defaultFuelPrices' => Vehicle::DEFAULT_FUEL_PRICES,
-<<<<<<< HEAD
             'averageRating' => $averageRating,
             'ratingCount' => $ratingCount,
             'receivedRatings' => $receivedRatings,
-=======
->>>>>>> origin/main
         ]);
     }
 
@@ -45,13 +39,10 @@ class ProfileController extends Controller
             'home_area' => ['required', 'string', 'max:100'],
             'gender' => ['required', 'in:male,female,other'],
             'same_gender_only' => ['nullable', 'boolean'],
-<<<<<<< HEAD
-=======
             'emergency_contact_name' => ['nullable', 'string', 'max:120'],
             'emergency_contact_phone' => ['nullable', 'string', 'max:30'],
             'emergency_contact_relation' => ['nullable', 'string', 'max:60'],
             'emergency_contact_email' => ['nullable', 'email', 'max:120'],
->>>>>>> origin/main
         ]);
 
         $user->update([
@@ -60,11 +51,6 @@ class ProfileController extends Controller
             'home_area' => $validated['home_area'],
             'gender' => $validated['gender'],
             'same_gender_only' => $request->boolean('same_gender_only'),
-<<<<<<< HEAD
-        ]);
-
-        return back()->with('success', 'Personal details and ride preferences updated.');
-=======
             'emergency_contact_name' => $validated['emergency_contact_name'] ?? null,
             'emergency_contact_phone' => $validated['emergency_contact_phone'] ?? null,
             'emergency_contact_relation' => $validated['emergency_contact_relation'] ?? null,
@@ -72,7 +58,25 @@ class ProfileController extends Controller
         ]);
 
         return back()->with('success', 'Personal details, emergency contact, and ride preferences updated.');
->>>>>>> origin/main
+    }
+
+    public function updatePaymentMethod(Request $request)
+    {
+        $validated = $request->validate([
+            'method' => ['required', 'in:bkash,nagad,cash_on_hand'],
+            'wallet_identifier' => ['nullable', 'required_if:method,bkash,nagad', 'string', 'max:20', 'regex:/^(?:\+?88)?01[3-9]\d{8}$/'],
+        ]);
+
+        $walletIdentifier = in_array($validated['method'], ['bkash', 'nagad'], true)
+            ? preg_replace('/[\s()-]/', '', $validated['wallet_identifier'])
+            : null;
+
+        $request->user()->paymentMethod()->updateOrCreate([], [
+            'method' => $validated['method'],
+            'wallet_identifier' => $walletIdentifier,
+        ]);
+
+        return back()->with('success', 'Preferred reimbursement method saved.');
     }
 
     public function updateVehicle(Request $request, FareCalculatorService $fareCalculator)

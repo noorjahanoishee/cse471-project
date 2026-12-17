@@ -53,6 +53,16 @@ class FareCalculatorService
     public function recalculateRideBookingShares(Ride $ride): void
     {
         $activeBookings = $ride->bookings()->whereIn('status', ['pending', 'confirmed'])->get();
+        if ($ride->fare_method === 'driver_price') {
+            foreach ($activeBookings as $booking) {
+                $booking->update([
+                    'calculated_fare_share' => round((float) $ride->price_per_seat * $booking->seats_booked, 2),
+                ]);
+            }
+
+            return;
+        }
+
         $totalBookedSeats = (int) $activeBookings->sum('seats_booked');
 
         if ($totalBookedSeats <= 0) {
@@ -104,14 +114,13 @@ class FareCalculatorService
             ]);
 
             $this->recalculateRideBookingShares($ride);
-<<<<<<< HEAD
-=======
 
-            app(NotificationService::class)->notifyRideChanged(
-                $ride,
-                "Driver updated vehicle details ({$vehicle->summary})"
-            );
->>>>>>> origin/main
+            if (class_exists(NotificationService::class) && \Illuminate\Support\Facades\Schema::hasTable('system_notifications')) {
+                app(NotificationService::class)->notifyRideChanged(
+                    $ride,
+                    "Driver updated vehicle details ({$vehicle->summary})"
+                );
+            }
         }
 
         return $futureRides->count();

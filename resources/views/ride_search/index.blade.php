@@ -86,17 +86,13 @@
                         <div class="d-flex justify-content-between align-items-start mb-2">
                             <div>
                                 <h6 class="fw-bold mb-0">{{ $ride->pickup_point }} &rarr; {{ $ride->destination }}</h6>
-<<<<<<< HEAD
-                                <small class="text-muted">Driver: <strong>{{ $ride->driver_name }}</strong> | {{ $ride->vehicle_info }}</small>
-=======
                                 <small class="text-muted">
                                     Driver: <strong>{{ $ride->driver_name }}</strong>
                                     @if($ride->driver_verified)
                                         <span class="badge bg-success ms-1"><i class="bi bi-patch-check-fill me-1"></i>Verified</span>
                                     @endif
-                                    | Plate: <code>{{ $ride->vehicle_plate }}</code>
+                                    | {{ $ride->vehicle_info }} | Plate: <code>{{ $ride->vehicle_plate }}</code>
                                 </small>
->>>>>>> origin/main
                             </div>
                             <span class="badge badge-nonprofit">৳{{ number_format($ride->price_per_seat, 2) }}/seat</span>
                         </div>

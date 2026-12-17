@@ -25,8 +25,20 @@ class User extends Authenticatable
         'email_verified_at',
         'verification_token',
         'password',
-<<<<<<< HEAD
-=======
+        'trust_score',
+        'trust_tier',
+        'is_verified_trusted',
+        'completed_trips_count',
+        'cancelled_trips_count',
+        'cancellation_rate',
+        'average_rating',
+        'ratings_count',
+        'complaints_count',
+        'trust_warning_message',
+        'trust_restricted_at',
+        'loyalty_preference',
+        'loyalty_cashback_balance',
+        'trust_evaluated_at',
         'emergency_contact_name',
         'emergency_contact_phone',
         'emergency_contact_relation',
@@ -35,7 +47,6 @@ class User extends Authenticatable
         'warning_count',
         'suspended_until',
         'status_reason',
->>>>>>> origin/main
     ];
 
     protected $hidden = [
@@ -50,11 +61,19 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'same_gender_only' => 'boolean',
-<<<<<<< HEAD
-=======
+            'trust_score' => 'float',
+            'is_verified_trusted' => 'boolean',
+            'completed_trips_count' => 'integer',
+            'cancelled_trips_count' => 'integer',
+            'cancellation_rate' => 'float',
+            'average_rating' => 'float',
+            'ratings_count' => 'integer',
+            'complaints_count' => 'integer',
+            'trust_restricted_at' => 'datetime',
+            'loyalty_cashback_balance' => 'float',
+            'trust_evaluated_at' => 'datetime',
             'suspended_until' => 'datetime',
             'warning_count' => 'integer',
->>>>>>> origin/main
         ];
     }
 
@@ -83,8 +102,6 @@ class User extends Authenticatable
         return !is_null($this->email_verified_at);
     }
 
-<<<<<<< HEAD
-=======
     public function hasEmergencyContact(): bool
     {
         return !empty($this->emergency_contact_name) && !empty($this->emergency_contact_phone);
@@ -113,7 +130,6 @@ class User extends Authenticatable
         return $this->account_status === 'warned' || $this->warning_count > 0;
     }
 
->>>>>>> origin/main
     public function vehicle()
     {
         return $this->hasOne(Vehicle::class);
@@ -132,6 +148,74 @@ class User extends Authenticatable
     public function systemNotifications()
     {
         return $this->hasMany(SystemNotification::class)->latest();
+    }
+
+    public function paymentMethod()
+    {
+        return $this->hasOne(UserPaymentMethod::class);
+    }
+
+    public function fareLedgersAsDriver()
+    {
+        return $this->hasMany(FareLedger::class, 'driver_id');
+    }
+
+    public function fareLedgersAsRider()
+    {
+        return $this->hasMany(FareLedger::class, 'rider_id');
+    }
+
+    public function trustScoreLogs()
+    {
+        return $this->hasMany(TrustScoreLog::class)->latest();
+    }
+
+    public function loyaltyTransactions()
+    {
+        return $this->hasMany(LoyaltyTransaction::class)->latest();
+    }
+
+    public function isTrustedVerified(): bool
+    {
+        return (bool) $this->is_verified_trusted;
+    }
+
+    public function isTrustWarned(): bool
+    {
+        return $this->trust_tier === 'warned';
+    }
+
+    public function isTrustRestricted(): bool
+    {
+        return $this->trust_tier === 'restricted' || !is_null($this->trust_restricted_at);
+    }
+
+    public function isLoyalClient(): bool
+    {
+        return !$this->isTrustRestricted()
+            && (int) $this->completed_trips_count >= (int) config('trust.loyalty.min_completed_trips', 3)
+            && (float) $this->trust_score >= (float) config('trust.loyalty.min_trust_score', 75.0);
+    }
+
+    public function canViewPaymentDetailsOf(User $other): bool
+    {
+        if ($this->id === $other->id) {
+            return true;
+        }
+
+        $asRider = Booking::where('rider_id', $this->id)
+            ->whereIn('status', ['confirmed', 'completed'])
+            ->whereHas('ride', fn ($query) => $query->where('driver_id', $other->id))
+            ->exists();
+
+        if ($asRider) {
+            return true;
+        }
+
+        return Booking::where('rider_id', $other->id)
+            ->whereIn('status', ['confirmed', 'completed'])
+            ->whereHas('ride', fn ($query) => $query->where('driver_id', $this->id))
+            ->exists();
     }
 
     public function favoriteRoutes()
@@ -154,8 +238,6 @@ class User extends Authenticatable
         return $this->hasMany(CarpoolSquad::class, 'creator_id');
     }
 
-<<<<<<< HEAD
-=======
     public function squadMemberships()
     {
         return $this->hasMany(SquadMember::class, 'user_id');
@@ -186,13 +268,11 @@ class User extends Authenticatable
         return $this->hasMany(AdminActionLog::class, 'target_user_id')->latest('acted_at');
     }
 
->>>>>>> origin/main
     public function rideMatchLogs()
     {
         return $this->hasMany(RideMatchLog::class);
     }
 
-<<<<<<< HEAD
     public function ratingsReceived()
     {
         return $this->hasMany(Rating::class, 'ratee_id')->latest();
@@ -218,8 +298,6 @@ class User extends Authenticatable
         return (int) $this->approvedRatingsReceived()->count();
     }
 
-=======
->>>>>>> origin/main
     /**
      * Module 1 Feature 2 Privacy Check:
      * Personal & contact info is visible ONLY to self, admin, or users sharing an ACTIVE booking (pending/confirmed).

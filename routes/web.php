@@ -1,48 +1,34 @@
 <?php
 
-<<<<<<< HEAD
-=======
 use App\Http\Controllers\AdminComplaintController;
->>>>>>> origin/main
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BuddyController;
 use App\Http\Controllers\CarpoolSquadController;
-<<<<<<< HEAD
+use App\Http\Controllers\ComplaintController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FareCalculatorController;
+use App\Http\Controllers\FareLedgerController;
 use App\Http\Controllers\FavoriteRouteController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RatingController;
 use App\Http\Controllers\RideController;
 use App\Http\Controllers\RideMatchingController;
 use App\Http\Controllers\RideSearchController;
-=======
-use App\Http\Controllers\ComplaintController;
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\FareCalculatorController;
-use App\Http\Controllers\FavoriteRouteController;
-use App\Http\Controllers\NotificationController;
-use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\RideController;
-use App\Http\Controllers\RideMatchingController;
-use App\Http\Controllers\RideSearchController;
 use App\Http\Controllers\SafetyController;
->>>>>>> origin/main
+use App\Http\Controllers\TrustScoreController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return auth()->check() ? redirect()->route('dashboard') : redirect()->route('login');
 })->name('home');
 
-<<<<<<< HEAD
-=======
 // Public Read-Only Shared Trip Safety Card (Module 3 Feature 4)
 Route::get('/safety/shared/{token}', [SafetyController::class, 'showSharedTrip'])->name('safety.shared.show');
 
->>>>>>> origin/main
 // Guest Auth Routes (Common Workflow 1)
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -51,24 +37,11 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
 });
 
-<<<<<<< HEAD
-// Email Verification Routes
-=======
 // Email Verification & Session Routes
->>>>>>> origin/main
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/email/verify', [AuthController::class, 'showVerificationNotice'])->name('verification.notice');
     Route::get('/email/verify/{token}', [AuthController::class, 'verifyEmail'])->name('verification.verify');
-<<<<<<< HEAD
-    Route::post('/notifications/read', [BookingController::class, 'markNotificationsRead'])->name('notifications.read');
-});
-
-// Verified Authenticated Routes
-Route::middleware(['auth'])->group(function () {
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-
-=======
 });
 
 // Authenticated Active Account Routes
@@ -83,7 +56,6 @@ Route::middleware(['auth', 'account.active'])->group(function () {
     Route::post('/notifications/reminders/check', [NotificationController::class, 'checkReminders'])->name('notifications.reminders.check');
     Route::get('/notifications/poll', [NotificationController::class, 'poll'])->name('notifications.poll');
 
->>>>>>> origin/main
     // Role-specific dashboards (Common Workflow 1 & 2)
     Route::get('/rider/dashboard', [DashboardController::class, 'riderDashboard'])
         ->middleware('role:rider')
@@ -99,61 +71,61 @@ Route::middleware(['auth', 'account.active'])->group(function () {
         Route::get('/analytics/export', [AnalyticsController::class, 'export'])->name('analytics.export');
         Route::post('/drivers/{user}/approve', [AdminController::class, 'approveDriver'])->name('drivers.approve');
         Route::post('/drivers/{user}/reject', [AdminController::class, 'rejectDriver'])->name('drivers.reject');
+        Route::post('/areas', [AdminController::class, 'storeArea'])->name('areas.store');
+        Route::put('/areas/{area}', [AdminController::class, 'updateArea'])->name('areas.update');
+        Route::delete('/areas/{area}', [AdminController::class, 'destroyArea'])->name('areas.destroy');
         Route::post('/pickup-points', [AdminController::class, 'storePickupPoint'])->name('pickup-points.store');
+        Route::put('/pickup-points/{pickupPoint}', [AdminController::class, 'updatePickupPoint'])->name('pickup-points.update');
+        Route::delete('/pickup-points/{pickupPoint}', [AdminController::class, 'destroyPickupPoint'])->name('pickup-points.destroy');
         Route::post('/route-distances', [AdminController::class, 'storeRouteDistance'])->name('route-distances.store');
-<<<<<<< HEAD
+        Route::post('/trust/{user}/recalculate', [TrustScoreController::class, 'recalculateForUser'])->name('trust.recalculate');
         Route::post('/ratings/{rating}/approve', [RatingController::class, 'approve'])->name('ratings.approve');
         Route::post('/ratings/{rating}/reject', [RatingController::class, 'reject'])->name('ratings.reject');
-=======
 
         // Module 3 Feature 5: Complaint & Admin Action Management
         Route::get('/complaints', [AdminComplaintController::class, 'index'])->name('complaints.index');
         Route::post('/complaints/{complaint}/action', [AdminComplaintController::class, 'takeAction'])->name('complaints.action');
         Route::post('/users/{user}/reinstate', [AdminComplaintController::class, 'reinstate'])->name('users.reinstate');
->>>>>>> origin/main
     });
 
-    // Module 1 Feature 2: User Profile & Vehicle Management
+    // Module 1 Feature 2 & 3: User Profile, Payment Method & Vehicle Management
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'updateProfile'])->name('profile.update');
+    Route::put('/profile/payment-method', [ProfileController::class, 'updatePaymentMethod'])->name('profile.payment-method.update');
     Route::put('/profile/vehicle', [ProfileController::class, 'updateVehicle'])
         ->middleware('role:driver')
         ->name('profile.vehicle.update');
 
-    // Module 1 Feature 2: Unified Current & Past Bookings (with contact privacy)
+    // Module 2 Feature 3 & 4: Bookings & Fare Ledger
     Route::get('/bookings', [BookingController::class, 'index'])->name('bookings.index');
     Route::patch('/bookings/{booking}/status', [BookingController::class, 'updateStatus'])->name('bookings.status');
+    Route::get('/fare-ledger', [FareLedgerController::class, 'index'])->name('fare-ledger.index');
+    Route::patch('/fare-ledger/{fareLedger}/settle', [FareLedgerController::class, 'settle'])->name('fare-ledger.settle');
 
-<<<<<<< HEAD
-    // Rating & Feedback System (Completed Bookings Only + Fraud Detection)
+    // Module 3 Feature 3: Trust Score, Verified Badge & Loyal Client Cashback / Discount
+    Route::get('/trust-score', [TrustScoreController::class, 'index'])->name('trust.index');
+    Route::post('/trust-score/refresh', [TrustScoreController::class, 'refresh'])->name('trust.refresh');
+    Route::put('/trust-score/loyalty-preference', [TrustScoreController::class, 'updateLoyaltyPreference'])->name('trust.loyalty-preference');
+
+    // Module 3 Feature 2: Rating & Feedback System
     Route::post('/bookings/{booking}/ratings', [RatingController::class, 'store'])->name('bookings.ratings.store');
     Route::get('/users/{user}/ratings', [RatingController::class, 'showProfile'])->name('users.ratings');
 
-=======
->>>>>>> origin/main
     // Module 2 Feature 2: Non-Profit Distance-Based Fare Estimator & Cost-Split Calculator
     Route::get('/fare-calculator', [FareCalculatorController::class, 'index'])->name('calculator.index');
     Route::post('/fare-calculator/estimate', [FareCalculatorController::class, 'estimate'])->name('calculator.estimate');
 
-<<<<<<< HEAD
-    // Rides (Browse / Book / Post for Approved Drivers)
-=======
-    // Rides (Browse / Book / Post / Edit / Cancel for Approved Drivers)
->>>>>>> origin/main
+    // Rides (Browse / Book / Post / Edit / Cancel / Complete for Approved Drivers)
     Route::get('/rides', [RideController::class, 'index'])->name('rides.index');
-    Route::post('/rides/{ride}/book', [RideController::class, 'book'])
-        ->middleware('role:rider')
-        ->name('rides.book');
+    Route::post('/rides/{ride}/book', [RideController::class, 'book'])->name('rides.book');
 
     Route::middleware(['role:driver', 'driver.approved'])->group(function () {
         Route::get('/rides/create', [RideController::class, 'create'])->name('rides.create');
         Route::post('/rides', [RideController::class, 'store'])->name('rides.store');
-<<<<<<< HEAD
-=======
         Route::get('/rides/{ride}/edit', [RideController::class, 'edit'])->name('rides.edit');
-        Route::put('/rides/{ride}', [RideController::class, 'update'])->name('rides.update');
+        Route::match(['put', 'patch'], '/rides/{ride}', [RideController::class, 'update'])->name('rides.update');
         Route::post('/rides/{ride}/cancel', [RideController::class, 'cancel'])->name('rides.cancel');
->>>>>>> origin/main
+        Route::post('/rides/{ride}/complete', [RideController::class, 'complete'])->name('rides.complete');
     });
 
     // M1-1: Favorite Routes & Quick Booking
@@ -184,8 +156,6 @@ Route::middleware(['auth', 'account.active'])->group(function () {
     // M2-1: Smart Ride Matching & Ranking
     Route::get('/ride-matching', [RideMatchingController::class, 'webIndex'])->name('ride-matching.index');
     Route::post('/ride-matching', [RideMatchingController::class, 'webMatch'])->name('ride-matching.match');
-<<<<<<< HEAD
-=======
 
     // M3-4: Safety Features (Emergency Contact & Live Ride Details Sharing)
     Route::get('/safety', [SafetyController::class, 'index'])->name('safety.index');
@@ -195,5 +165,4 @@ Route::middleware(['auth', 'account.active'])->group(function () {
     // M3-5: User Complaints Submission & Status Tracking
     Route::get('/complaints', [ComplaintController::class, 'index'])->name('complaints.index');
     Route::post('/complaints', [ComplaintController::class, 'store'])->name('complaints.store');
->>>>>>> origin/main
 });

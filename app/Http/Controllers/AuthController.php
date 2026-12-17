@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\SystemNotification;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Http\Request;
@@ -91,16 +90,6 @@ class AuthController extends Controller
                     'fuel_efficiency_km_per_unit' => $validated['fuel_efficiency_km_per_unit'],
                     'fuel_price_per_unit' => Vehicle::DEFAULT_FUEL_PRICES[$fuelType] ?? 135.00,
                 ]);
-
-                // Notify all admins about the new pending driver application
-                User::where('role', 'admin')->get()->each(function ($admin) use ($user) {
-                    SystemNotification::notify(
-                        $admin->id,
-                        'New Driver Application',
-                        "{$user->name} (ID: {$user->student_id}) submitted a driver application for review.",
-                        'warning'
-                    );
-                });
             }
 
             return $user;
@@ -130,13 +119,6 @@ class AuthController extends Controller
             'verification_token' => null,
         ]);
 
-        SystemNotification::notify(
-            $user->id,
-            'University Email Verified',
-            'Your BRACU student email has been verified successfully.',
-            'success'
-        );
-
         Auth::login($user);
         return $this->redirectByRole($user)->with('success', 'University email verified! Welcome to Bracu Ride Share.');
     }
@@ -152,8 +134,6 @@ class AuthController extends Controller
             $request->session()->regenerate();
             $user = Auth::user();
 
-<<<<<<< HEAD
-=======
             // Enforce Module 3 Feature 5 account moderation status
             if ($user->account_status === 'suspended' && $user->suspended_until && $user->suspended_until->isPast()) {
                 $user->update(['account_status' => 'active', 'suspended_until' => null]);
@@ -174,7 +154,6 @@ class AuthController extends Controller
                 return back()->withErrors(['email' => "This account is suspended{$untilText}. Reason: {$reason}"])->onlyInput('email');
             }
 
->>>>>>> origin/main
             if (!$user->isEmailVerified()) {
                 return redirect()->route('verification.notice');
             }

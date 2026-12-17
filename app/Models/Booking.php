@@ -13,8 +13,20 @@ class Booking extends Model
         'seats_booked',
         'distance_km',
         'calculated_fare_share',
+        'loyalty_benefit_type',
+        'loyalty_discount_amount',
+        'cashback_awarded',
         'status',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'calculated_fare_share' => 'float',
+            'loyalty_discount_amount' => 'float',
+            'cashback_awarded' => 'float',
+        ];
+    }
 
     public function ride()
     {
@@ -31,19 +43,30 @@ class Booking extends Model
         return $this->belongsTo(PickupPoint::class, 'pickup_point_id');
     }
 
-<<<<<<< HEAD
+    public function fareLedger()
+    {
+        return $this->hasOne(FareLedger::class);
+    }
+
+    public function loyaltyTransactions()
+    {
+        return $this->hasMany(LoyaltyTransaction::class);
+    }
+
+    public function netFareShare(): float
+    {
+        return round(max(0.0, (float) $this->calculated_fare_share - (float) $this->loyalty_discount_amount), 2);
+    }
+
     public function ratings()
     {
         return $this->hasMany(Rating::class);
     }
 
-=======
->>>>>>> origin/main
     public function isActive(): bool
     {
         return in_array($this->status, ['pending', 'confirmed'], true);
     }
-<<<<<<< HEAD
 
     public function isCompleted(): bool
     {
@@ -58,6 +81,4 @@ class Booking extends Model
 
         return $this->ratings()->where('rater_id', $user->id)->first();
     }
-=======
->>>>>>> origin/main
 }

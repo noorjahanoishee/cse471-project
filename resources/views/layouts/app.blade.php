@@ -3,19 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<<<<<<< HEAD
-=======
     <meta name="csrf-token" content="{{ csrf_token() }}">
->>>>>>> origin/main
     <title>@yield('title', 'Bracu Ride Share')</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="{{ asset('css/app.css') }}" rel="stylesheet">
 </head>
 <body>
-<nav class="navbar navbar-expand-lg navbar-dark navbar-bracu shadow-sm mb-4">
+<nav class="navbar navbar-expand-xl navbar-dark navbar-bracu shadow-sm mb-4">
     <div class="container">
-        <a class="navbar-brand fw-bold" href="{{ route('home') }}">
+        <a class="navbar-brand fw-bold text-nowrap" href="{{ route('home') }}">
             <i class="bi bi-car-front-fill me-2"></i>Bracu Ride Share
         </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
@@ -24,8 +21,6 @@
 
         <div class="collapse navbar-collapse" id="mainNav">
             @auth
-<<<<<<< HEAD
-=======
                 @php
                     $authUser = auth()->user();
                     app(\App\Services\NotificationService::class)->dispatchDepartureRemindersForUser($authUser);
@@ -37,24 +32,10 @@
                         : 0;
                 @endphp
 
->>>>>>> origin/main
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item">
                         <a class="nav-link" href="{{ route('dashboard') }}">Dashboard</a>
                     </li>
-<<<<<<< HEAD
-                    @if(auth()->user()->isAdmin())
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ route('admin.analytics.index') }}">Analytics</a>
-                        </li>
-                    @endif
-                    @if(!auth()->user()->isAdmin())
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ route('rides.index') }}">Available Rides</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ route('ride-search.index') }}">Search Rides</a>
-=======
                     @if($authUser->isAdmin())
                         <li class="nav-item">
                             <a class="nav-link" href="{{ route('admin.analytics.index') }}">Analytics</a>
@@ -74,31 +55,21 @@
                         </li>
                         <li class="nav-item">
                             <a class="nav-link" href="{{ route('ride-search.index') }}">Search</a>
->>>>>>> origin/main
                         </li>
                         <li class="nav-item">
                             <a class="nav-link" href="{{ route('ride-matching.index') }}">Smart Match</a>
                         </li>
                         <li class="nav-item">
-<<<<<<< HEAD
-                            <a class="nav-link" href="{{ route('favorite-routes.index') }}">Favorite Routes</a>
-=======
                             <a class="nav-link" href="{{ route('favorite-routes.index') }}">Favorites</a>
->>>>>>> origin/main
                         </li>
                         <li class="nav-item">
                             <a class="nav-link" href="{{ route('buddies.index') }}">Squad &amp; Buddies</a>
                         </li>
                         <li class="nav-item">
-<<<<<<< HEAD
-                            <a class="nav-link" href="{{ route('bookings.index') }}">My Bookings</a>
-                        </li>
-                    @endif
-                    @if(auth()->user()->isApprovedDriver())
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ route('rides.create') }}">Post a Ride</a>
-=======
                             <a class="nav-link" href="{{ route('bookings.index') }}">Bookings</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ route('fare-ledger.index') }}">Fare Ledger</a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link" href="{{ route('safety.index') }}"><i class="bi bi-shield-check me-1"></i>Safety</a>
@@ -110,37 +81,18 @@
                     @if($authUser->isApprovedDriver())
                         <li class="nav-item">
                             <a class="nav-link" href="{{ route('rides.create') }}">Post Ride</a>
->>>>>>> origin/main
                         </li>
                     @endif
                     <li class="nav-item">
                         <a class="nav-link" href="{{ route('calculator.index') }}">
-<<<<<<< HEAD
-                            <i class="bi bi-calculator me-1"></i>Fare Estimator
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ route('profile.edit') }}">Profile & Vehicle</a>
-                    </li>
-                </ul>
-
-                @php
-                    $notifications = auth()->user()->systemNotifications()->take(5)->get();
-                    $unreadCount = auth()->user()->systemNotifications()->where('is_read', false)->count();
-                @endphp
-
-                <ul class="navbar-nav align-items-center gap-2">
-                    <li class="nav-item dropdown">
-                        <a class="nav-link position-relative" href="#" data-bs-toggle="dropdown">
-                            <i class="bi bi-bell-fill fs-5"></i>
-                            @if($unreadCount > 0)
-                                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-=======
                             <i class="bi bi-calculator me-1"></i>Fare
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="{{ route('profile.edit') }}">Profile</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ route('trust.index') }}">Trust &amp; Loyalty</a>
                     </li>
                 </ul>
 
@@ -150,35 +102,10 @@
                             <i class="bi bi-bell-fill fs-5"></i>
                             @if($unreadCount > 0)
                                 <span id="navUnreadBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
->>>>>>> origin/main
                                     {{ $unreadCount }}
                                 </span>
                             @endif
                         </a>
-<<<<<<< HEAD
-                        <div class="dropdown-menu dropdown-menu-end p-2 shadow" style="min-width: 310px;">
-                            <div class="d-flex justify-content-between align-items-center px-2 pb-2 border-bottom">
-                                <strong class="small">System Notifications</strong>
-                                @if($unreadCount > 0)
-                                    <form method="POST" action="{{ route('notifications.read') }}">
-                                        @csrf
-                                        <button class="btn btn-link btn-sm p-0 text-decoration-none">Mark all read</button>
-                                    </form>
-                                @endif
-                            </div>
-                            @forelse($notifications as $n)
-                                <div class="p-2 border-bottom {{ $n->is_read ? 'opacity-75' : 'bg-light' }}">
-                                    <div class="fw-semibold small">{{ $n->title }}</div>
-                                    <div class="text-muted small">{{ $n->message }}</div>
-                                </div>
-                            @empty
-                                <div class="p-3 text-center text-muted small">No notifications yet.</div>
-                            @endforelse
-                        </div>
-                    </li>
-                    <li class="nav-item">
-                        <span class="badge bg-light text-primary text-uppercase">{{ auth()->user()->role }}</span>
-=======
                         <div class="dropdown-menu dropdown-menu-end p-2 shadow" style="min-width: 340px;">
                             <div class="d-flex justify-content-between align-items-center px-2 pb-2 border-bottom">
                                 <strong class="small">In-System Notifications</strong>
@@ -211,7 +138,6 @@
                     </li>
                     <li class="nav-item">
                         <span class="badge bg-light text-primary text-uppercase">{{ $authUser->role }}</span>
->>>>>>> origin/main
                     </li>
                     <li class="nav-item">
                         <form method="POST" action="{{ route('logout') }}">
@@ -230,11 +156,6 @@
     </div>
 </nav>
 
-<<<<<<< HEAD
-<main class="container pb-5">
-    @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show">
-=======
 {{-- Module 2 Feature 5: Disappearing Notification Toast Stack --}}
 @auth
     <div id="disappearingToastStack" class="disappearing-toast-stack" aria-live="polite" aria-atomic="true">
@@ -275,6 +196,14 @@
 
 <main class="container pb-5">
     @auth
+        @if(auth()->user()->trust_warning_message)
+            <div class="alert {{ auth()->user()->isTrustRestricted() ? 'alert-danger' : 'alert-warning' }} d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <i class="bi bi-shield-exclamation me-2"></i>{{ auth()->user()->trust_warning_message }}
+                </div>
+                <a href="{{ route('trust.index') }}" class="btn btn-sm btn-outline-dark text-nowrap ms-3">View Trust Score</a>
+            </div>
+        @endif
         @if(auth()->user()->isWarned())
             <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div>
@@ -289,17 +218,12 @@
 
     @if(session('success'))
         <div class="alert alert-success alert-dismissible fade show auto-disappear-alert" data-auto-dismiss="6">
->>>>>>> origin/main
             <i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     @endif
     @if(session('error'))
-<<<<<<< HEAD
-        <div class="alert alert-danger alert-dismissible fade show">
-=======
         <div class="alert alert-danger alert-dismissible fade show auto-disappear-alert" data-auto-dismiss="8">
->>>>>>> origin/main
             <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ session('error') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
@@ -318,8 +242,6 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<<<<<<< HEAD
-=======
 <script>
 // Module 2 Feature 5: Disappearing Notifications Countdown, Hover-Pause & Persistence
 (function () {
@@ -391,7 +313,6 @@
     });
 })();
 </script>
->>>>>>> origin/main
 @stack('scripts')
 </body>
 </html>

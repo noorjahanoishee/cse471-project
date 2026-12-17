@@ -2,99 +2,87 @@
 @section('title', 'Rider Dashboard — Bracu Ride Share')
 
 @section('content')
-<<<<<<< HEAD
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <h3 class="fw-bold mb-0">Rider Dashboard</h3>
         <span class="text-muted small">
-            {{ $user->name }} • Home Area: {{ $user->home_area ?? 'Not set' }} •
+            {{ $user->name }} &bull; Home Area: {{ $user->home_area ?? 'Not set' }} &bull;
             <a href="{{ route('users.ratings', $user) }}" class="text-decoration-none">
                 <i class="bi bi-star-fill text-warning"></i>
                 {{ $user->ratingCount() > 0 ? number_format($user->averageRating(), 2) . ' (' . $user->ratingCount() . ')' : 'No ratings yet' }}
             </a>
         </span>
     </div>
-    <div class="d-flex gap-2">
-        <a href="{{ route('calculator.index') }}" class="btn btn-outline-primary"><i class="bi bi-calculator me-1"></i>Estimate Fare</a>
-        <a href="{{ route('rides.index') }}" class="btn btn-primary">Browse All Rides</a>
-=======
-<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-    <div>
-        <h3 class="fw-bold mb-0">Rider Dashboard</h3>
-        <span class="text-muted small">{{ $user->name }} • Home Area: {{ $user->home_area ?? 'Not set' }}</span>
-    </div>
-    <div class="d-flex gap-2 flex-wrap">
+    <div class="d-flex flex-wrap gap-2">
         <a href="{{ route('safety.index') }}" class="btn btn-outline-success btn-sm"><i class="bi bi-shield-check me-1"></i>Safety Center</a>
         <a href="{{ route('buddies.index') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-people me-1"></i>Squad &amp; Buddies</a>
+        <a href="{{ route('trust.index') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-patch-check me-1"></i>Trust &amp; Loyalty</a>
         <a href="{{ route('calculator.index') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-calculator me-1"></i>Estimate Fare</a>
         <a href="{{ route('rides.index') }}" class="btn btn-primary btn-sm">Browse All Rides</a>
->>>>>>> origin/main
     </div>
 </div>
 
 <div class="row g-3 mb-4">
-<<<<<<< HEAD
-    <div class="col-md-3"><div class="card p-3"><div class="small text-muted">Active Bookings</div><div class="fs-4 fw-bold text-primary">{{ $activeBookingsCount }}</div><a href="{{ route('bookings.index') }}" class="small">View Current & Past →</a></div></div>
-    <div class="col-md-3"><div class="card p-3"><div class="small text-muted">Completed Trips</div><div class="fs-4 fw-bold text-success">{{ $completedTripsCount }}</div><a href="{{ route('bookings.index') }}" class="small">Trip History →</a></div></div>
-    <div class="col-md-3"><div class="card p-3"><div class="small text-muted">Ride Preference</div><div class="fw-semibold">{{ $user->same_gender_only ? 'Same-Gender Drivers Only' : 'All Verified Drivers' }}</div><a href="{{ route('profile.edit') }}" class="small">Update Preferences →</a></div></div>
-    <div class="col-md-3"><div class="card p-3"><div class="small text-muted">Pricing Model</div><div class="fw-semibold text-success">100% Non-Profit Cost Sharing</div><div class="small text-muted">Fuel + Toll split evenly</div></div></div>
-=======
-    <div class="col-md-3"><div class="card p-3"><div class="small text-muted">Active Bookings</div><div class="fs-4 fw-bold text-primary">{{ $activeBookingsCount }}</div><a href="{{ route('bookings.index') }}" class="small">View Current &amp; Past →</a></div></div>
-    <div class="col-md-3"><div class="card p-3"><div class="small text-muted">Completed Trips</div><div class="fs-4 fw-bold text-success">{{ $completedTripsCount }}</div><a href="{{ route('bookings.index') }}" class="small">Trip History →</a></div></div>
-    <div class="col-md-3">
-        <div class="card p-3">
-            <div class="small text-muted">Ride Preference</div>
-            <div class="fw-semibold">{{ $user->same_gender_only ? 'Same-Gender Drivers Only' : 'All Verified Drivers' }}</div>
-            <a href="{{ route('safety.index') }}" class="small">Update Safety Prefs →</a>
+    <div class="col-sm-6 col-lg-3">
+        <div class="card p-3 h-100">
+            <div class="small text-muted">Active / Completed Bookings</div>
+            <div class="fs-4 fw-bold text-primary mt-1">{{ $activeBookingsCount }} <span class="fs-6 text-success fw-normal">/ {{ $completedTripsCount }} done</span></div>
+            <a href="{{ route('bookings.index') }}" class="small mt-auto pt-2">View Current &amp; Past &rarr;</a>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card p-3">
-            <div class="small text-muted">Emergency Contact</div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="card p-3 h-100">
+            <div class="small text-muted">Trust &amp; Cashback</div>
+            <div class="fw-semibold mt-1">
+                Score {{ number_format($user->trust_score, 1) }}/100 &bull;
+                <span class="text-success">৳{{ number_format($user->loyalty_cashback_balance, 2) }}</span>
+            </div>
+            <div class="small text-muted">{{ $user->isLoyalClient() ? 'Loyal Client (' . ucfirst($user->loyalty_preference) . ')' : 'Complete 3+ trips to unlock rewards' }}</div>
+            <a href="{{ route('trust.index') }}" class="small mt-auto pt-2">Manage Rewards &rarr;</a>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="card p-3 h-100">
+            <div class="small text-muted">Ride Preference &amp; Safety</div>
+            <div class="fw-semibold mt-1">{{ $user->same_gender_only ? 'Same-Gender Drivers Only' : 'All Verified Drivers' }}</div>
+            <a href="{{ route('profile.edit') }}" class="small mt-auto pt-2">Update Preferences &rarr;</a>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="card p-3 h-100">
+            <div class="small text-muted">Emergency Contact &amp; Ledger</div>
             @if($user->hasEmergencyContact())
-                <div class="fw-semibold text-success"><i class="bi bi-check-circle-fill me-1"></i>{{ $user->emergency_contact_name }}</div>
-                <div class="small text-muted">{{ $user->emergency_contact_phone }} • <a href="{{ route('safety.index') }}">Share Trip →</a></div>
+                <div class="fw-semibold text-success mt-1"><i class="bi bi-check-circle-fill me-1"></i>{{ $user->emergency_contact_name }}</div>
+                <div class="small text-muted">{{ $user->emergency_contact_phone }}</div>
             @else
-                <div class="fw-semibold text-warning">Not Configured</div>
-                <a href="{{ route('safety.index') }}" class="small">Add Emergency Contact →</a>
+                <div class="fw-semibold text-warning mt-1">Not Configured</div>
             @endif
+            <div class="d-flex justify-content-between mt-auto pt-2 small">
+                <a href="{{ route('safety.index') }}">Safety &rarr;</a>
+                <a href="{{ route('fare-ledger.index') }}">Fare Ledger &rarr;</a>
+            </div>
         </div>
     </div>
->>>>>>> origin/main
 </div>
 
-<h5 class="fw-bold mb-3">Upcoming Rides to BRACU</h5>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0">Upcoming Rides to BRACU</h5>
+    <a href="{{ route('rides.index') }}" class="small text-decoration-none">See all available rides &rarr;</a>
+</div>
+
 <div class="row g-3">
     @forelse($availableRides as $ride)
-<<<<<<< HEAD
-        <div class="col-md-6">
-            <div class="card p-3 h-100">
-                <div class="d-flex justify-content-between">
-                    <h6 class="fw-bold mb-1">{{ $ride->originPoint->name ?? 'Origin' }} → {{ $ride->destinationPoint->name ?? 'BRACU' }}</h6>
-                    <span class="badge badge-nonprofit">{{ $ride->distance_km }} km</span>
-                </div>
-                <div class="small text-muted mb-2">
-                    <i class="bi bi-clock me-1"></i>{{ $ride->departure_time->format('d M Y, h:i A') }} •
-                    Driver:
-                    @if($ride->driver)
-                        <a href="{{ route('users.ratings', $ride->driver) }}" class="fw-semibold text-decoration-none">{{ $ride->driver->name }}</a>
-                        <span class="badge bg-light text-dark border ms-1">
-                            <i class="bi bi-star-fill text-warning me-1"></i>{{ $ride->driver->ratingCount() > 0 ? number_format($ride->driver->averageRating(), 2) : 'New' }}
-                        </span>
-                    @else
-                        <strong>Driver</strong>
-=======
         @php $isTrustedDriver = in_array($ride->driver_id, $trustedPeerIds ?? [], true); @endphp
         <div class="col-md-6">
-            <div class="card p-3 h-100 {{ $isTrustedDriver ? 'border border-primary' : '' }}">
+            <div class="card p-3 h-100 d-flex flex-column {{ $isTrustedDriver ? 'border border-primary' : '' }}">
                 <div class="d-flex justify-content-between align-items-start gap-2">
                     <h6 class="fw-bold mb-1">
-                        {{ $ride->originPoint->name ?? 'Origin' }} → {{ $ride->destinationPoint->name ?? 'BRACU' }}
+                        {{ $ride->originPoint->name ?? 'Origin' }} &rarr; {{ $ride->destinationPoint->name ?? 'BRACU' }}
                         @if($isTrustedDriver)
                             <span class="badge bg-primary ms-1"><i class="bi bi-people-fill me-1"></i>Squad / Buddy</span>
                         @endif
                     </h6>
-                    <span class="badge badge-nonprofit">{{ $ride->distance_km }} km</span>
+                    <span class="badge badge-nonprofit flex-shrink-0">{{ $ride->distance_km }} km</span>
                 </div>
                 <div class="small text-muted mb-2">
                     <i class="bi bi-clock me-1"></i>{{ $ride->departure_time->format('d M Y, h:i A') }}
@@ -103,51 +91,65 @@
                     @endif
                 </div>
                 <div class="small mb-2">
-                    <strong>Driver:</strong> {{ $ride->driver->name ?? 'Driver' }}
-                    @if($ride->driver_verified)
-                        <span class="badge bg-success ms-1"><i class="bi bi-patch-check-fill me-1"></i>Verified Driver</span>
+                    <strong>Driver:</strong>
+                    @if($ride->driver)
+                        <a href="{{ route('users.ratings', $ride->driver) }}" class="fw-semibold text-decoration-none">{{ $ride->driver->name }}</a>
+                        <span class="badge bg-light text-dark border ms-1">
+                            <i class="bi bi-star-fill text-warning me-1"></i>{{ $ride->driver->ratingCount() > 0 ? number_format($ride->driver->averageRating(), 2) : 'New' }}
+                        </span>
+                        @if($ride->driver_verified || $ride->driver->isTrustedVerified())
+                            <span class="badge bg-success ms-1"><i class="bi bi-patch-check-fill me-1"></i>Verified ({{ number_format($ride->driver->trust_score, 0) }})</span>
+                        @else
+                            <span class="badge bg-light text-dark border ms-1">Trust {{ number_format($ride->driver->trust_score, 0) }}</span>
+                        @endif
                     @else
-                        <span class="badge bg-secondary ms-1">Unverified</span>
->>>>>>> origin/main
+                        <strong>Driver</strong>
                     @endif
                     @if($ride->driver && !$user->canViewContactOf($ride->driver))
                         <span class="privacy-masked ms-1"><i class="bi bi-lock-fill"></i> Contact hidden until booked</span>
                     @endif
                 </div>
-<<<<<<< HEAD
-                <div class="small mb-2">{{ $ride->vehicle_summary }}</div>
-=======
                 <div class="small mb-2">
                     <strong>Vehicle Plate:</strong> <code>{{ $ride->vehicle_plate }}</code>
                     <span class="text-muted">({{ $ride->vehicle_summary }})</span>
                 </div>
->>>>>>> origin/main
                 <div class="p-2 bg-light rounded small mb-3">
-                    Total Trip Cost: <strong>৳{{ number_format($ride->total_non_profit_cost, 2) }}</strong>
-                    (Fuel ৳{{ number_format($ride->estimated_fuel_cost, 2) }} + Toll ৳{{ number_format($ride->toll_cost, 2) }})<br>
-                    Your Estimated Share: <strong class="text-success">৳{{ number_format($ride->currentPerSeatCost(1), 2) }}</strong>
+                    @if($ride->fare_method === 'driver_price')
+                        Driver-defined price per seat: <strong class="text-success">৳{{ number_format($ride->price_per_seat, 2) }}</strong>
+                    @else
+                        Total Trip Cost: <strong>৳{{ number_format($ride->total_non_profit_cost, 2) }}</strong>
+                        (Fuel ৳{{ number_format($ride->estimated_fuel_cost, 2) }} + Toll ৳{{ number_format($ride->toll_cost, 2) }})<br>
+                        Your Estimated Share: <strong class="text-success">৳{{ number_format($ride->currentPerSeatCost(1), 2) }}</strong>
+                    @endif
                 </div>
-                <div class="d-flex justify-content-between align-items-center mt-auto">
+                <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mt-auto pt-2 border-top">
                     <span class="badge bg-info text-dark">{{ $ride->available_seats }} seat(s) left</span>
-<<<<<<< HEAD
-                    <form method="POST" action="{{ route('rides.book', $ride) }}">
+                    <form method="POST" action="{{ route('rides.book', $ride) }}" class="d-flex flex-wrap align-items-end gap-2">
                         @csrf
-                        <button class="btn btn-primary btn-sm">Request Seat</button>
+                        <div>
+                            <label class="form-label small mb-1" for="dashboard-pickup-{{ $ride->id }}">Pickup point</label>
+                            <select class="form-select form-select-sm" name="pickup_point_id" id="dashboard-pickup-{{ $ride->id }}" required>
+                                @forelse($ride->stops as $stop)
+                                    <option value="{{ $stop->pickup_point_id }}">{{ $stop->pickupPoint->display_label }}</option>
+                                @empty
+                                    <option value="{{ $ride->origin_point_id }}">{{ $ride->originPoint->display_label }}</option>
+                                @endforelse
+                            </select>
+                        </div>
+                        <button type="button"
+                                class="btn btn-primary btn-sm text-nowrap open-book-safety-modal"
+                                data-ride-id="{{ $ride->id }}"
+                                data-action="{{ route('rides.book', $ride) }}"
+                                data-route="{{ $ride->originPoint->name }} → {{ $ride->destinationPoint->name }}"
+                                data-time="{{ $ride->departure_time->format('d M Y, h:i A') }}"
+                                data-driver="{{ $ride->driver->name ?? 'Driver' }}"
+                                data-verified="{{ ($ride->driver_verified || ($ride->driver && $ride->driver->isTrustedVerified())) ? '1' : '0' }}"
+                                data-plate="{{ $ride->vehicle_plate }}"
+                                data-vehicle="{{ $ride->vehicle_summary }}"
+                                data-share="৳{{ number_format($ride->currentPerSeatCost(1), 2) }}">
+                            Review &amp; Request Seat
+                        </button>
                     </form>
-=======
-                    <button type="button"
-                            class="btn btn-primary btn-sm open-book-safety-modal"
-                            data-action="{{ route('rides.book', $ride) }}"
-                            data-route="{{ $ride->originPoint->name }} → {{ $ride->destinationPoint->name }}"
-                            data-time="{{ $ride->departure_time->format('d M Y, h:i A') }}"
-                            data-driver="{{ $ride->driver->name }}"
-                            data-verified="{{ $ride->driver_verified ? '1' : '0' }}"
-                            data-plate="{{ $ride->vehicle_plate }}"
-                            data-vehicle="{{ $ride->vehicle_summary }}"
-                            data-share="৳{{ number_format($ride->currentPerSeatCost(1), 2) }}">
-                        Review &amp; Request Seat
-                    </button>
->>>>>>> origin/main
                 </div>
             </div>
         </div>
@@ -155,10 +157,6 @@
         <div class="col-12"><div class="alert alert-light border text-center">No matching upcoming rides right now.</div></div>
     @endforelse
 </div>
-<<<<<<< HEAD
-@endsection
-=======
-
 {{-- Module 3 Feature 4: Pre-Booking Driver Verification & Vehicle Plate Confirmation Modal --}}
 <div class="modal fade" id="bookSafetyModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -170,6 +168,7 @@
             <div class="modal-body small">
                 <div class="mb-2"><strong>Route:</strong> <span id="modalRideRoute"></span></div>
                 <div class="mb-2"><strong>Departure:</strong> <span id="modalRideTime"></span></div>
+                <div class="mb-2"><strong>Pickup Point:</strong> <span id="modalRidePickup"></span></div>
                 <div class="p-3 bg-light rounded border mb-2">
                     <div class="mb-1">
                         <strong>Driver:</strong> <span id="modalRideDriver"></span>
@@ -184,6 +183,7 @@
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
                 <form id="modalBookForm" method="POST">
                     @csrf
+                    <input type="hidden" name="pickup_point_id" id="modalPickupInput">
                     <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-circle me-1"></i>Confirm Seat Request</button>
                 </form>
             </div>
@@ -196,7 +196,12 @@
 <script>
 document.querySelectorAll('.open-book-safety-modal').forEach(btn => {
     btn.addEventListener('click', () => {
+        const pickupSelect = document.getElementById('dashboard-pickup-' + btn.dataset.rideId);
         document.getElementById('modalBookForm').action = btn.dataset.action;
+        document.getElementById('modalPickupInput').value = pickupSelect ? pickupSelect.value : '';
+        document.getElementById('modalRidePickup').textContent = pickupSelect && pickupSelect.selectedOptions[0]
+            ? pickupSelect.selectedOptions[0].textContent
+            : 'Origin Point';
         document.getElementById('modalRideRoute').textContent = btn.dataset.route;
         document.getElementById('modalRideTime').textContent = btn.dataset.time;
         document.getElementById('modalRideDriver').textContent = btn.dataset.driver;
@@ -218,4 +223,3 @@ document.querySelectorAll('.open-book-safety-modal').forEach(btn => {
 });
 </script>
 @endpush
->>>>>>> origin/main
