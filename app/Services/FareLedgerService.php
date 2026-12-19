@@ -2,11 +2,49 @@
 
 namespace App\Services;
 
+use App\Models\Booking;
 use App\Models\FareLedger;
 use App\Models\Ride;
 
 class FareLedgerService
 {
+    public function ensureForBooking(Booking $booking): FareLedger
+    {
+        $booking->loadMissing('ride');
+        $ride = $booking->ride;
+
+        $totalSeats = max(
+            1,
+            (int) $ride->bookings()->whereIn('status', ['confirmed', 'completed'])->sum('seats_booked')
+        );
+        $totalFare = $ride->fare_method === 'driver_price'
+            ? round((float) $ride->price_per_seat * $totalSeats, 2)
+            : round((float) $ride->total_non_profit_cost, 2);
+
+        $ledger = FareLedger::firstOrCreate(
+            ['booking_id' => $booking->id],
+            [
+                'ride_id' => $ride->id,
+                'driver_id' => $ride->driver_id,
+                'rider_id' => $booking->rider_id,
+                'total_fare' => $totalFare,
+                'individual_amount' => $booking->netFareShare(),
+                'owed_by_user_id' => $booking->rider_id,
+                'owed_to_user_id' => $ride->driver_id,
+                'payment_status' => 'pending',
+            ]
+        );
+
+        if ($ledger->payment_status === 'pending' && (float) $ledger->individual_amount !== $booking->netFareShare()) {
+            $ledger->update([
+                'total_fare' => $totalFare,
+                'individual_amount' => $booking->netFareShare(),
+            ]);
+        }
+
+        return $ledger;
+    }
+
     public function recordCompletedRide(Ride $ride): int
     {
         $bookings = $ride->bookings()->where('status', 'completed')->orderBy('id')->get();

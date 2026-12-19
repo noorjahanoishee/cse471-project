@@ -2,302 +2,344 @@
 @section('title', 'Carpool Squad & Trusted Buddies — Bracu Ride Share')
 
 @section('content')
-<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
     <div>
-        <h3 class="fw-bold mb-0"><i class="bi bi-people-fill text-primary me-2"></i>Carpool Squad &amp; Trusted Buddies</h3>
-        <small class="text-muted">Form private neighborhood carpool squads, prioritize familiar peers' ride requests, and share regular commuting schedules.</small>
+        <h1 class="page-title flex items-center gap-2.5">
+            <i class="bi bi-people-fill text-amber-500"></i>
+            <span>Carpool Squad &amp; Trusted Buddies</span>
+        </h1>
+        <p class="text-[15px] text-slate-600 mt-1">Form private neighborhood carpool squads, prioritize familiar peers' ride requests, and share regular commuting schedules.</p>
     </div>
-    <div class="d-flex gap-2">
-        <a href="{{ route('profile.edit') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-person-gear me-1"></i>Back to Profile</a>
-        <a href="{{ route('bookings.index') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-star-fill me-1"></i>Prioritized Bookings</a>
+    <div class="flex flex-wrap gap-2.5">
+        <a href="{{ route('profile.edit') }}" class="btn-outline-navy"><i class="bi bi-person-gear"></i><span>Back to Profile</span></a>
+        <a href="{{ route('bookings.index') }}" class="btn-navy"><i class="bi bi-star-fill text-amber-400"></i><span>Prioritized Bookings</span></a>
     </div>
 </div>
 
-<div class="row g-4">
-    {{-- Left Column: Trusted Buddy List --}}
-    <div class="col-lg-5">
-        <div class="card p-4 mb-4">
-            <h5 class="fw-bold text-primary mb-1"><i class="bi bi-person-heart me-2"></i>Add Trusted Buddy</h5>
-            <p class="small text-muted mb-3">Ride requests from your trusted buddies and squad members are automatically prioritized.</p>
+{{-- Status / Section Tabs --}}
+<div class="flex flex-wrap gap-2 p-1.5 bg-white border border-slate-200 rounded-2xl shadow-2xs mb-8 w-fit" id="buddyTabs">
+    <button type="button" data-tab="all" class="buddy-tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-[#0B1E3D] text-white cursor-pointer transition-colors">
+        Overview
+    </button>
+    <button type="button" data-tab="buddies" class="buddy-tab-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer transition-colors">
+        My Buddies ({{ $buddies->count() }})
+    </button>
+    <button type="button" data-tab="squads" class="buddy-tab-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer transition-colors">
+        My Squads ({{ $squads->count() }})
+    </button>
+</div>
 
-            <form method="POST" action="{{ route('buddies.store') }}">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+    {{-- Left Column: Trusted Buddy List --}}
+    <div class="lg:col-span-5 space-y-6" data-tab-panel="buddies">
+        <div class="card-surface p-6">
+            <h2 class="section-title flex items-center gap-2 mb-1">
+                <i class="bi bi-person-heart text-amber-500"></i>
+                <span>Add Trusted Buddy</span>
+            </h2>
+            <p class="text-sm text-slate-500 mb-5">Ride requests from your trusted buddies and squad members are automatically prioritized.</p>
+
+            <form method="POST" action="{{ route('buddies.store') }}" class="space-y-4">
                 @csrf
-                <div class="mb-2">
-                    <label class="form-label small fw-semibold">Link Registered BRACU Student (Optional)</label>
-                    <select name="buddy_user_id" id="buddyPeerSelect" class="form-select form-select-sm">
+                <div>
+                    <label class="form-label-base">Link Registered BRACU Student (Optional)</label>
+                    <select name="buddy_user_id" id="buddyPeerSelect" class="form-select-base">
                         <option value="">-- Or enter manually below --</option>
                         @foreach($campusPeers as $peer)
                             <option value="{{ $peer->id }}"
                                 data-name="{{ $peer->name }}"
                                 data-phone="{{ $peer->phone }}"
                                 data-area="{{ $peer->home_area }}">
-                                {{ $peer->name }} ({{ $peer->student_id }}) — {{ ucfirst($peer->role) }} • {{ $peer->home_area ?? 'Area N/A' }}
+                                {{ $peer->name }} ({{ $peer->student_id }}) — {{ ucfirst($peer->role) }} &bull; {{ $peer->home_area ?? 'Area N/A' }}
                             </option>
                         @endforeach
                     </select>
                 </div>
-                <div class="mb-2">
-                    <label class="form-label small">Buddy Full Name</label>
-                    <input type="text" name="name" id="buddyNameInput" value="{{ old('name') }}" class="form-control form-control-sm" placeholder="e.g., Nafisur Rahman">
+                <div>
+                    <label class="form-label-base">Buddy Full Name</label>
+                    <input type="text" name="name" id="buddyNameInput" value="{{ old('name') }}" class="form-input-base" placeholder="e.g., Nafisur Rahman">
                 </div>
-                <div class="row g-2 mb-2">
-                    <div class="col-md-6">
-                        <label class="form-label small">Phone Number</label>
-                        <input type="text" name="phone" id="buddyPhoneInput" value="{{ old('phone') }}" class="form-control form-control-sm" placeholder="017XXXXXXXX">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="form-label-base">Phone Number</label>
+                        <input type="text" name="phone" id="buddyPhoneInput" value="{{ old('phone') }}" class="form-input-base" placeholder="017XXXXXXXX">
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label small">Pickup Area</label>
-                        <input type="text" name="pickup_area" id="buddyAreaInput" value="{{ old('pickup_area', $user->home_area) }}" class="form-control form-control-sm" required placeholder="e.g., Uttara Sector 7">
+                    <div>
+                        <label class="form-label-base">Pickup Area</label>
+                        <input type="text" name="pickup_area" id="buddyAreaInput" value="{{ old('pickup_area', $user->home_area) }}" class="form-input-base" required placeholder="e.g., Uttara Sector 7">
                     </div>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label small">Residential Neighborhood / Building</label>
-                    <input type="text" name="neighborhood_building" value="{{ old('neighborhood_building') }}" class="form-control form-control-sm" placeholder="e.g., Concord Tower, Road 12">
+                <div>
+                    <label class="form-label-base">Residential Neighborhood / Building</label>
+                    <input type="text" name="neighborhood_building" value="{{ old('neighborhood_building') }}" class="form-input-base" placeholder="e.g., Concord Tower, Road 12">
                 </div>
-                <div class="form-check form-switch mb-3">
-                    <input class="form-check-input" type="checkbox" name="is_trusted" value="1" id="buddyTrustedCheck" checked>
-                    <label class="form-check-label small" for="buddyTrustedCheck">Mark as Trusted Peer (prioritize ride requests)</label>
-                </div>
-                <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-person-plus-fill me-1"></i>Add to Trusted Buddies</button>
+                <label class="inline-flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer" for="buddyTrustedCheck">
+                    <input class="w-4 h-4 rounded border-slate-300 text-[#0B1E3D]" type="checkbox" name="is_trusted" value="1" id="buddyTrustedCheck" checked>
+                    <span>Mark as Trusted Peer (prioritize ride requests)</span>
+                </label>
+                <button type="submit" class="btn-navy w-full">
+                    <i class="bi bi-person-plus-fill"></i><span>Add to Trusted Buddies</span>
+                </button>
             </form>
         </div>
 
-        <div class="card p-4">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0"><i class="bi bi-shield-check text-success me-1"></i>My Trusted Buddies</h6>
-                <span class="badge bg-primary">{{ $buddies->count() }}</span>
+        <div class="card-surface p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="section-title flex items-center gap-2">
+                    <i class="bi bi-shield-check text-emerald-600"></i>
+                    <span>My Trusted Buddies</span>
+                </h2>
+                <span class="badge-navy">{{ $buddies->count() }}</span>
             </div>
 
-            @forelse($buddies as $buddy)
-                <div class="border rounded p-3 mb-2 bg-light">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <div>
-                            <div class="fw-semibold">
-                                {{ $buddy->name }}
-                                @if($buddy->is_trusted)
-                                    <span class="badge bg-success ms-1">Trusted</span>
-                                @endif
-                                @if($buddy->buddyUser)
-                                    <span class="badge bg-info text-dark ms-1">{{ ucfirst($buddy->buddyUser->role) }}</span>
+            <div class="space-y-3">
+                @forelse($buddies as $buddy)
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-start justify-between gap-3">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 rounded-full bg-[#0B1E3D] text-amber-300 font-bold text-sm flex items-center justify-center shrink-0">
+                                {{ strtoupper(substr($buddy->name, 0, 1)) }}
+                            </div>
+                            <div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-semibold text-[#0B1E3D] text-[15px]">{{ $buddy->name }}</span>
+                                    @if($buddy->is_trusted)
+                                        <span class="badge-emerald">Trusted</span>
+                                    @endif
+                                    @if($buddy->buddyUser)
+                                        <span class="badge-navy">{{ ucfirst($buddy->buddyUser->role) }}</span>
+                                    @endif
+                                </div>
+                                <div class="text-sm text-slate-500 mt-1">
+                                    <i class="bi bi-telephone me-1"></i>{{ $buddy->phone }} &bull;
+                                    <i class="bi bi-geo-alt me-1"></i>{{ $buddy->pickup_area }}
+                                </div>
+                                @if($buddy->neighborhood_building)
+                                    <div class="text-xs text-slate-500 mt-0.5"><i class="bi bi-building me-1"></i>{{ $buddy->neighborhood_building }}</div>
                                 @endif
                             </div>
-                            <div class="small text-muted">
-                                <i class="bi bi-telephone me-1"></i>{{ $buddy->phone }} •
-                                <i class="bi bi-geo-alt me-1"></i>{{ $buddy->pickup_area }}
-                            </div>
-                            @if($buddy->neighborhood_building)
-                                <div class="small text-muted"><i class="bi bi-building me-1"></i>{{ $buddy->neighborhood_building }}</div>
-                            @endif
                         </div>
                         <form method="POST" action="{{ route('buddies.destroy', $buddy->id) }}">
                             @csrf
                             @method('DELETE')
-                            <button class="btn btn-outline-danger btn-sm" title="Remove Buddy"><i class="bi bi-trash"></i></button>
+                            <button class="inline-flex items-center justify-center w-9 h-9 rounded-lg text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 cursor-pointer" title="Remove Buddy">
+                                <i class="bi bi-trash"></i>
+                            </button>
                         </form>
                     </div>
-                </div>
-            @empty
-                <div class="alert alert-light border small text-muted text-center mb-0">
-                    No trusted buddies added yet. Add familiar neighbors or classmates above!
-                </div>
-            @endforelse
+                @empty
+                    <div class="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-sm text-slate-500">
+                        No trusted buddies added yet. Add familiar neighbors or classmates above!
+                    </div>
+                @endforelse
+            </div>
         </div>
     </div>
 
     {{-- Right Column: Private Carpool Squads & Shared Commute Schedules --}}
-    <div class="col-lg-7">
-        <div class="card p-4 mb-4">
-            <h5 class="fw-bold text-primary mb-1"><i class="bi bi-houses-fill me-2"></i>Create Private Carpool Squad</h5>
-            <p class="small text-muted mb-3">Group students from the same residential neighborhood or building to coordinate regular campus commutes.</p>
+    <div class="lg:col-span-7 space-y-6" data-tab-panel="squads">
+        <div class="card-surface p-6">
+            <h2 class="section-title flex items-center gap-2 mb-1">
+                <i class="bi bi-houses-fill text-amber-500"></i>
+                <span>Create Private Carpool Squad</span>
+            </h2>
+            <p class="text-sm text-slate-500 mb-5">Group students from the same residential neighborhood or building to coordinate regular campus commutes.</p>
 
-            <form method="POST" action="{{ route('squads.store') }}">
+            <form method="POST" action="{{ route('squads.store') }}" class="space-y-4">
                 @csrf
-                <div class="row g-2 mb-2">
-                    <div class="col-md-6">
-                        <label class="form-label small">Squad Name</label>
-                        <input type="text" name="name" value="{{ old('name') }}" class="form-control form-control-sm" placeholder="e.g., Uttara Sector 7 Morning Crew" required>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="form-label-base">Squad Name</label>
+                        <input type="text" name="name" value="{{ old('name') }}" class="form-input-base" placeholder="e.g., Uttara Sector 7 Morning Crew" required>
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label small">Neighborhood / Building</label>
-                        <input type="text" name="neighborhood" value="{{ old('neighborhood', $user->home_area) }}" class="form-control form-control-sm" placeholder="e.g., Sector 7, House 14 / Block C" required>
+                    <div>
+                        <label class="form-label-base">Neighborhood / Building</label>
+                        <input type="text" name="neighborhood" value="{{ old('neighborhood', $user->home_area) }}" class="form-input-base" placeholder="e.g., Sector 7, House 14 / Block C" required>
                     </div>
-                </div>
-                <div class="row g-2 mb-2">
-                    <div class="col-md-6">
-                        <label class="form-label small">Common Pickup Area</label>
-                        <input type="text" name="pickup_area" value="{{ old('pickup_area', $user->home_area) }}" class="form-control form-control-sm" placeholder="e.g., Uttara Sector 7 (Jashimuddin)" required>
+                    <div>
+                        <label class="form-label-base">Common Pickup Area</label>
+                        <input type="text" name="pickup_area" value="{{ old('pickup_area', $user->home_area) }}" class="form-input-base" placeholder="e.g., Uttara Sector 7 (Jashimuddin)" required>
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label small">Campus Destination</label>
-                        <input type="text" name="destination" value="{{ old('destination', 'BRACU Merul Badda Main Gate') }}" class="form-control form-control-sm" required>
+                    <div>
+                        <label class="form-label-base">Campus Destination</label>
+                        <input type="text" name="destination" value="{{ old('destination', 'BRACU Merul Badda Main Gate') }}" class="form-input-base" required>
                     </div>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label small">Description / Commute Rules (Optional)</label>
-                    <input type="text" name="description" value="{{ old('description') }}" class="form-control form-control-sm" placeholder="e.g., Sunday–Thursday 8:00 AM class commuters">
+                <div>
+                    <label class="form-label-base">Description / Commute Rules (Optional)</label>
+                    <input type="text" name="description" value="{{ old('description') }}" class="form-input-base" placeholder="e.g., Sunday–Thursday 8:00 AM class commuters">
                 </div>
-                <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-plus-circle me-1"></i>Create Carpool Squad</button>
+                <button type="submit" class="btn-emerald">
+                    <i class="bi bi-plus-circle"></i><span>Create Carpool Squad</span>
+                </button>
             </form>
         </div>
 
         @forelse($squads as $squad)
-            <div class="card p-4 mb-4">
-                <div class="d-flex justify-content-between align-items-start mb-2">
+            <div class="card-surface p-6 space-y-6">
+                <div class="flex items-start justify-between gap-3 pb-4 border-b border-slate-200">
                     <div>
-                        <h5 class="fw-bold mb-1">
-                            {{ $squad->name }}
-                            <span class="badge bg-light text-primary border small">{{ $squad->neighborhood ?? $squad->pickup_area }}</span>
-                        </h5>
-                        <div class="small text-muted">
-                            <i class="bi bi-signpost-split me-1"></i><strong>{{ $squad->pickup_area }}</strong> &rarr; <strong>{{ $squad->destination }}</strong>
-                            @if($squad->description)
-                                <div class="mt-1">{{ $squad->description }}</div>
-                            @endif
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 class="text-xl font-bold text-[#0B1E3D]">{{ $squad->name }}</h3>
+                            <span class="badge-navy">{{ $squad->neighborhood ?? $squad->pickup_area }}</span>
                         </div>
+                        <div class="text-sm text-slate-600 mt-1">
+                            <i class="bi bi-signpost-split text-amber-500 me-1"></i>
+                            <strong>{{ $squad->pickup_area }}</strong> &rarr; <strong>{{ $squad->destination }}</strong>
+                        </div>
+                        @if($squad->description)
+                            <p class="text-sm text-slate-500 mt-1">{{ $squad->description }}</p>
+                        @endif
                     </div>
                     @if($squad->creator_id === $user->id)
                         <form method="POST" action="{{ route('squads.destroy', $squad->id) }}">
                             @csrf
                             @method('DELETE')
-                            <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1"></i>Delete</button>
+                            <button class="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-sm font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg cursor-pointer">
+                                <i class="bi bi-trash"></i><span>Delete</span>
+                            </button>
                         </form>
                     @endif
                 </div>
 
-                <hr class="my-3">
-
                 {{-- Squad Members --}}
-                <h6 class="fw-bold small text-uppercase text-muted mb-2">Squad Members ({{ $squad->members->count() }})</h6>
-                <div class="mb-3">
-                    @foreach($squad->members as $member)
-                        <div class="d-flex justify-content-between align-items-center py-1 border-bottom small">
-                            <div>
-                                <strong>{{ $member->member_name }}</strong>
-                                @if($member->member_phone)
-                                    <span class="text-muted">({{ $member->member_phone }})</span>
-                                @endif
-                                <span class="badge {{ $member->role === 'leader' ? 'bg-primary' : 'bg-secondary' }} ms-1">{{ ucfirst($member->role) }}</span>
-                                <span class="badge {{ $member->status === 'accepted' ? 'bg-success' : 'bg-warning text-dark' }} ms-1">{{ ucfirst($member->status) }}</span>
+                <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Squad Members ({{ $squad->members->count() }})</h4>
+                    <div class="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden mb-4">
+                        @foreach($squad->members as $member)
+                            <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-white text-sm">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="w-7 h-7 rounded-full bg-slate-100 text-[#0B1E3D] font-bold text-xs flex items-center justify-center">
+                                        {{ strtoupper(substr($member->member_name, 0, 1)) }}
+                                    </span>
+                                    <strong class="text-[#0B1E3D]">{{ $member->member_name }}</strong>
+                                    @if($member->member_phone)
+                                        <span class="text-slate-500">({{ $member->member_phone }})</span>
+                                    @endif
+                                    <span class="{{ $member->role === 'leader' ? 'badge-navy' : 'badge-slate' }}">{{ ucfirst($member->role) }}</span>
+                                    <span class="{{ $member->status === 'accepted' ? 'badge-emerald' : 'badge-amber' }}">{{ ucfirst($member->status) }}</span>
+                                </div>
+                                <div class="flex gap-1.5">
+                                    @if($member->status === 'invited' && ($squad->creator_id === $user->id || $member->user_id === $user->id))
+                                        <form method="POST" action="{{ route('squads.members.accept', [$squad->id, $member->id]) }}">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button class="px-2.5 py-1 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg cursor-pointer">Accept</button>
+                                        </form>
+                                    @endif
+                                    @if($member->role !== 'leader' && ($squad->creator_id === $user->id || $member->user_id === $user->id))
+                                        <form method="POST" action="{{ route('squads.members.remove', [$squad->id, $member->id]) }}">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button class="px-2.5 py-1 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg cursor-pointer">Remove</button>
+                                        </form>
+                                    @endif
+                                </div>
                             </div>
-                            <div class="d-flex gap-1">
-                                @if($member->status === 'invited' && ($squad->creator_id === $user->id || $member->user_id === $user->id))
-                                    <form method="POST" action="{{ route('squads.members.accept', [$squad->id, $member->id]) }}">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button class="btn btn-success btn-sm py-0 px-2">Accept</button>
-                                    </form>
-                                @endif
-                                @if($member->role !== 'leader' && ($squad->creator_id === $user->id || $member->user_id === $user->id))
-                                    <form method="POST" action="{{ route('squads.members.remove', [$squad->id, $member->id]) }}">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button class="btn btn-outline-danger btn-sm py-0 px-2">Remove</button>
-                                    </form>
-                                @endif
-                            </div>
+                        @endforeach
+                    </div>
+
+                    {{-- Invite Member Form --}}
+                    <form action="{{ route('squads.invite', $squad->id) }}" method="POST" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                        @csrf
+                        <div class="sm:col-span-4">
+                            <select name="buddy_id" class="form-select-base min-h-[38px] py-1 text-sm">
+                                <option value="">-- Invite Trusted Buddy --</option>
+                                @foreach($buddies as $b)
+                                    <option value="{{ $b->id }}">{{ $b->name }} ({{ $b->pickup_area }})</option>
+                                @endforeach
+                            </select>
                         </div>
-                    @endforeach
+                        <div class="sm:col-span-4">
+                            <select name="user_id" class="form-select-base min-h-[38px] py-1 text-sm">
+                                <option value="">-- Or BRACU Student --</option>
+                                @foreach($campusPeers as $peer)
+                                    <option value="{{ $peer->id }}">{{ $peer->name }} ({{ $peer->student_id }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="sm:col-span-4">
+                            <button type="submit" class="btn-sm-navy w-full"><i class="bi bi-envelope-plus"></i><span>Invite to Squad</span></button>
+                        </div>
+                    </form>
                 </div>
 
-                {{-- Invite Member Form --}}
-                <form action="{{ route('squads.invite', $squad->id) }}" method="POST" class="row g-2 mb-4 bg-light p-2 rounded">
-                    @csrf
-                    <div class="col-md-4">
-                        <select name="buddy_id" class="form-select form-select-sm">
-                            <option value="">-- Invite Trusted Buddy --</option>
-                            @foreach($buddies as $b)
-                                <option value="{{ $b->id }}">{{ $b->name }} ({{ $b->pickup_area }})</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-4">
-                        <select name="user_id" class="form-select form-select-sm">
-                            <option value="">-- Or BRACU Student --</option>
-                            @foreach($campusPeers as $peer)
-                                <option value="{{ $peer->id }}">{{ $peer->name }} ({{ $peer->student_id }})</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-4">
-                        <button type="submit" class="btn btn-outline-primary btn-sm w-100"><i class="bi bi-envelope-plus me-1"></i>Invite to Squad</button>
-                    </div>
-                </form>
-
                 {{-- Shared Commute Schedules --}}
-                <h6 class="fw-bold small text-uppercase text-muted mb-2">Shared Commuting Schedules ({{ $squad->schedules->count() }})</h6>
-                @if($squad->schedules->isEmpty())
-                    <p class="small text-muted mb-3">No commuting schedules shared yet.</p>
-                @else
-                    <div class="table-responsive mb-3">
-                        <table class="table table-sm align-middle mb-0 small">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Day</th>
-                                    <th>Departure / Return</th>
-                                    <th>Route</th>
-                                    <th>Notes</th>
-                                    <th></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach($squad->schedules as $schedule)
-                                    <tr>
-                                        <td><strong>{{ $schedule->day_of_week }}</strong></td>
-                                        <td>
-                                            {{ substr($schedule->departure_time, 0, 5) }}
-                                            @if($schedule->return_time)
-                                                <span class="text-muted">/ {{ substr($schedule->return_time, 0, 5) }}</span>
-                                            @endif
-                                        </td>
-                                        <td>{{ $schedule->pickup_point }} &rarr; {{ $schedule->destination }}</td>
-                                        <td class="text-muted">{{ $schedule->notes ?? '—' }}</td>
-                                        <td class="text-end">
-                                            @if($squad->creator_id === $user->id || $schedule->user_id === $user->id)
-                                                <form action="{{ route('squads.schedules.destroy', [$squad->id, $schedule->id]) }}" method="POST">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button class="btn btn-outline-danger btn-sm py-0 px-2">&times;</button>
-                                                </form>
-                                            @endif
-                                        </td>
+                <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Shared Commuting Schedules ({{ $squad->schedules->count() }})</h4>
+                    @if($squad->schedules->isEmpty())
+                        <p class="text-sm text-slate-500 mb-3">No commuting schedules shared yet.</p>
+                    @else
+                        <div class="overflow-x-auto border border-slate-200 rounded-xl mb-3">
+                            <table class="w-full text-left border-collapse text-sm">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                        <th class="px-4 py-2.5">Day</th>
+                                        <th class="px-4 py-2.5">Departure / Return</th>
+                                        <th class="px-4 py-2.5">Route</th>
+                                        <th class="px-4 py-2.5">Notes</th>
+                                        <th class="px-4 py-2.5"></th>
                                     </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
+                                </thead>
+                                <tbody class="divide-y divide-slate-200">
+                                    @foreach($squad->schedules as $schedule)
+                                        <tr>
+                                            <td class="px-4 py-2.5 font-semibold text-[#0B1E3D]">{{ $schedule->day_of_week }}</td>
+                                            <td class="px-4 py-2.5">
+                                                {{ substr($schedule->departure_time, 0, 5) }}
+                                                @if($schedule->return_time)
+                                                    <span class="text-slate-400">/ {{ substr($schedule->return_time, 0, 5) }}</span>
+                                                @endif
+                                            </td>
+                                            <td class="px-4 py-2.5">{{ $schedule->pickup_point }} &rarr; {{ $schedule->destination }}</td>
+                                            <td class="px-4 py-2.5 text-slate-500">{{ $schedule->notes ?? '—' }}</td>
+                                            <td class="px-4 py-2.5 text-right">
+                                                @if($squad->creator_id === $user->id || $schedule->user_id === $user->id)
+                                                    <form action="{{ route('squads.schedules.destroy', [$squad->id, $schedule->id]) }}" method="POST">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button class="px-2 py-0.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded cursor-pointer">&times;</button>
+                                                    </form>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
 
-                <form action="{{ route('squads.schedules.store', $squad->id) }}" method="POST" class="row g-2 bg-light p-2 rounded">
-                    @csrf
-                    <div class="col-md-3">
-                        <select name="day_of_week" class="form-select form-select-sm" required>
-                            @foreach(['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Saturday', 'Sun–Thu'] as $day)
-                                <option value="{{ $day }}">{{ $day }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <input type="time" name="departure_time" class="form-control form-control-sm" value="08:00" required title="Departure Time">
-                    </div>
-                    <div class="col-md-2">
-                        <input type="time" name="return_time" class="form-control form-control-sm" value="15:30" title="Return Time (Optional)">
-                    </div>
-                    <div class="col-md-5">
-                        <input type="text" name="notes" class="form-control form-control-sm" placeholder="Notes (e.g., Meet at Gate 1)">
-                    </div>
-                    <div class="col-md-4">
-                        <input type="text" name="pickup_point" class="form-control form-control-sm" value="{{ $squad->pickup_area }}" required>
-                    </div>
-                    <div class="col-md-4">
-                        <input type="text" name="destination" class="form-control form-control-sm" value="{{ $squad->destination }}" required>
-                    </div>
-                    <div class="col-md-4">
-                        <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-calendar-plus me-1"></i>Share Schedule</button>
-                    </div>
-                </form>
+                    <form action="{{ route('squads.schedules.store', $squad->id) }}" method="POST" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                        @csrf
+                        <div class="sm:col-span-3">
+                            <select name="day_of_week" class="form-select-base min-h-[38px] py-1 text-sm" required>
+                                @foreach(['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Saturday', 'Sun–Thu'] as $day)
+                                    <option value="{{ $day }}">{{ $day }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <input type="time" name="departure_time" class="form-input-base min-h-[38px] py-1 text-sm" value="08:00" required title="Departure Time">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <input type="time" name="return_time" class="form-input-base min-h-[38px] py-1 text-sm" value="15:30" title="Return Time (Optional)">
+                        </div>
+                        <div class="sm:col-span-5">
+                            <input type="text" name="notes" class="form-input-base min-h-[38px] py-1 text-sm" placeholder="Notes (e.g., Meet at Gate 1)">
+                        </div>
+                        <div class="sm:col-span-4">
+                            <input type="text" name="pickup_point" class="form-input-base min-h-[38px] py-1 text-sm" value="{{ $squad->pickup_area }}" required>
+                        </div>
+                        <div class="sm:col-span-4">
+                            <input type="text" name="destination" class="form-input-base min-h-[38px] py-1 text-sm" value="{{ $squad->destination }}" required>
+                        </div>
+                        <div class="sm:col-span-4">
+                            <button type="submit" class="btn-sm-navy w-full"><i class="bi bi-calendar-plus"></i><span>Share Schedule</span></button>
+                        </div>
+                    </form>
+                </div>
             </div>
         @empty
-            <div class="alert alert-light border text-center text-muted">
+            <div class="card-surface p-8 text-center text-slate-500">
                 No carpool squads yet. Create a private squad above to invite your neighborhood buddies and share commuting schedules!
             </div>
         @endforelse
@@ -315,6 +357,26 @@ document.getElementById('buddyPeerSelect')?.addEventListener('change', function 
     if (opt.dataset.area) {
         document.getElementById('buddyAreaInput').value = opt.dataset.area;
     }
+});
+
+document.querySelectorAll('.buddy-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.buddy-tab-btn').forEach(b => {
+            b.classList.remove('bg-[#0B1E3D]', 'text-white');
+            b.classList.add('text-slate-600', 'hover:bg-slate-100');
+        });
+        btn.classList.add('bg-[#0B1E3D]', 'text-white');
+        btn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+
+        document.querySelectorAll('[data-tab-panel]').forEach(panel => {
+            if (target === 'all' || panel.dataset.tabPanel === target) {
+                panel.classList.remove('hidden');
+            } else {
+                panel.classList.add('hidden');
+            }
+        });
+    });
 });
 </script>
 @endpush

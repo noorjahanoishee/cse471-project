@@ -354,6 +354,23 @@ class RideController extends Controller
             : 'Ride details saved.');
     }
 
+    public function confirm(Request $request, Ride $ride)
+    {
+        abort_unless($ride->driver_id === $request->user()->id, 403, 'You can only confirm your own rides.');
+
+        if (!in_array($ride->status, ['open', 'full'], true)) {
+            return back()->with('error', 'Only active rides can be confirmed.');
+        }
+
+        if ($ride->isConfirmed()) {
+            return back()->with('info', 'This ride is already confirmed.');
+        }
+
+        $ride->update(['confirmed_at' => now()]);
+
+        return back()->with('success', 'Ride confirmed! You can now end the ride when the trip finishes, and cancellation is disabled.');
+    }
+
     public function cancel(
         Request $request,
         Ride $ride,
@@ -364,6 +381,10 @@ class RideController extends Controller
     ) {
         abort_unless($ride->driver_id === $request->user()->id, 403, 'You can only cancel your own rides.');
 
+        if ($ride->isConfirmed()) {
+            return back()->with('error', 'Confirmed rides cannot be cancelled.');
+        }
+
         $validated = $request->validate([
             'cancellation_reason' => ['nullable', 'string', 'max:255'],
         ]);
@@ -371,6 +392,7 @@ class RideController extends Controller
         $notifiedCount = $transaction->run(function () use ($ride, $validated, $loyaltyService, $trustScoreService, $notificationService): int {
             $ride->refresh();
             abort_unless(in_array($ride->status, ['open', 'full'], true), 409, 'This ride is no longer active.');
+            abort_if($ride->isConfirmed(), 409, 'Confirmed rides cannot be cancelled.');
 
             $activeBookings = $ride->bookings()->whereIn('status', ['pending', 'confirmed'])->get();
             $ride->update(['status' => 'cancelled', 'available_seats' => 0]);
@@ -401,11 +423,15 @@ class RideController extends Controller
         NotificationService $notificationService
     ) {
         abort_unless($ride->driver_id === $request->user()->id, 403);
-        abort_if($ride->departure_time->isFuture(), 422, 'A ride cannot be completed before its departure time.');
+
+        if (!$ride->isConfirmed()) {
+            return back()->with('error', 'Please confirm the ride before ending it.');
+        }
 
         $transaction->run(function () use ($ride, $ledgerService, $loyaltyService, $trustScoreService, $notificationService, $request): void {
             $ride->refresh();
             abort_unless(in_array($ride->status, ['open', 'full'], true), 409, 'This ride cannot be completed.');
+            abort_unless($ride->isConfirmed(), 409, 'Please confirm the ride before ending it.');
 
             $confirmedBookings = $ride->bookings()->where('status', 'confirmed')->with('rider')->get();
             $ride->bookings()->where('status', 'pending')->update(['status' => 'cancelled', 'updated_at' => now()]);
@@ -427,7 +453,7 @@ class RideController extends Controller
             }
         });
 
-        return back()->with('success', 'Ride marked completed.');
+        return redirect()->route('bookings.index')->with('success', 'Ride marked completed. You can now submit ratings under Past Bookings.');
     }
 
     public function book(

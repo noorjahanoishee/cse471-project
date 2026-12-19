@@ -13,6 +13,7 @@ use App\Models\Booking;
 use App\Models\Ride;
 use App\Models\SystemNotification;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 
 class NotificationService
 {
@@ -226,6 +227,21 @@ class NotificationService
                 }
             }
         }
+
+        return $createdCount;
+    }
+
+    public function dispatchDepartureRemindersForAllUsers(): int
+    {
+        $createdCount = 0;
+
+        User::query()
+            ->where('role', '!=', 'admin')
+            ->chunkById(100, function (Collection $users) use (&$createdCount): void {
+                foreach ($users as $user) {
+                    $createdCount += $this->dispatchDepartureRemindersForUser($user);
+                }
+            });
 
         return $createdCount;
     }

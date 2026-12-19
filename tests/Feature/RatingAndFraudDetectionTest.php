@@ -279,4 +279,65 @@ class RatingAndFraudDetectionTest extends TestCase
         $this->assertSame('flagged', $flaggedIpRating->moderation_status);
         $this->assertGreaterThanOrEqual(65, $flaggedIpRating->fraud_score);
     }
+
+    public function test_dedicated_rate_page_works_for_driver_and_rider_and_enforces_access_rules(): void
+    {
+        ['driver' => $driver, 'rider' => $rider, 'booking' => $booking] = $this->createRideAndBooking('completed');
+
+        // Bookings page shows Rate Driver for rider and Rate Rider for driver
+        $this->actingAs($rider)->get(route('bookings.index'))
+            ->assertOk()
+            ->assertSee('Rate Driver')
+            ->assertDontSee('Rate...');
+
+        $this->actingAs($driver)->get(route('bookings.index'))
+            ->assertOk()
+            ->assertSee('Rate Rider')
+            ->assertDontSee('Rate...');
+
+        // Dedicated rate page renders for both participants
+        $this->actingAs($rider)->get(route('bookings.ratings.create', $booking))
+            ->assertOk()
+            ->assertSee('Rate Your Driver')
+            ->assertSee($driver->name);
+
+        $this->actingAs($driver)->get(route('bookings.ratings.create', $booking))
+            ->assertOk()
+            ->assertSee('Rate Your Rider')
+            ->assertSee($rider->name);
+
+        // Stranger gets 403
+        $stranger = User::factory()->create([
+            'role' => 'rider',
+            'student_id' => 'S888888',
+            'phone' => '01888888888',
+            'gender' => 'female',
+            'home_area' => 'Banani',
+        ]);
+        $this->actingAs($stranger)->get(route('bookings.ratings.create', $booking))
+            ->assertStatus(403);
+
+        // Submitting rating redirects to bookings.index and updates badge
+        $this->actingAs($rider)->post(route('bookings.ratings.store', $booking), [
+            'stars' => 5,
+            'comment' => 'On time, Safe driving',
+        ])->assertRedirect(route('bookings.index'))
+            ->assertSessionHas('success');
+
+        $this->actingAs($rider)->get(route('bookings.index'))
+            ->assertOk()
+            ->assertSee('5.0 Rated')
+            ->assertDontSee('Rate Driver');
+
+        // Revisiting rate page after rating redirects with error
+        $this->actingAs($rider)->get(route('bookings.ratings.create', $booking))
+            ->assertRedirect(route('bookings.index'))
+            ->assertSessionHas('error');
+
+        // Uncompleted booking cannot open rate page
+        ['booking' => $pendingBooking, 'rider' => $rider2] = $this->createRideAndBooking('confirmed');
+        $this->actingAs($rider2)->get(route('bookings.ratings.create', $pendingBooking))
+            ->assertRedirect(route('bookings.index'))
+            ->assertSessionHas('error');
+    }
 }

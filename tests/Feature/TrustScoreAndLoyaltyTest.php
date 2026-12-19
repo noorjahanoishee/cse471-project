@@ -38,6 +38,7 @@ class TrustScoreAndLoyaltyTest extends TestCase
                 'status' => 'confirmed',
             ]);
 
+            $this->actingAs($driver)->post(route('rides.confirm', $ride))->assertSessionHas('success');
             $this->actingAs($driver)->post(route('rides.complete', $ride))->assertSessionHas('success');
         }
 
@@ -254,6 +255,7 @@ class TrustScoreAndLoyaltyTest extends TestCase
         // Accept and complete discounted ride -> FareLedger reflects net payable 90.00
         $this->actingAs($driver)->patch(route('bookings.status', $discountBooking), ['status' => 'confirmed']);
         $discountRide->update(['departure_time' => now()->subMinute()]);
+        $this->actingAs($driver)->post(route('rides.confirm', $discountRide))->assertSessionHas('success');
         $this->actingAs($driver)->post(route('rides.complete', $discountRide))->assertSessionHas('success');
         $this->assertDatabaseHas('fare_ledgers', [
             'booking_id' => $discountBooking->id,
@@ -269,6 +271,7 @@ class TrustScoreAndLoyaltyTest extends TestCase
         $cashbackBooking = Booking::where('ride_id', $cashbackRide->id)->firstOrFail();
         $this->actingAs($driver)->patch(route('bookings.status', $cashbackBooking), ['status' => 'confirmed']);
         $cashbackRide->update(['departure_time' => now()->subMinute()]);
+        $this->actingAs($driver)->post(route('rides.confirm', $cashbackRide))->assertSessionHas('success');
         $this->actingAs($driver)->post(route('rides.complete', $cashbackRide))->assertSessionHas('success');
 
         $this->assertSame(10.0, (float) $rider->fresh()->loyalty_cashback_balance);

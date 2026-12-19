@@ -12,6 +12,56 @@ use Illuminate\Http\Request;
 class RatingController extends Controller
 {
     /**
+     * Show the dedicated Rate Trip page for a completed booking.
+     */
+    public function create(Request $request, Booking $booking)
+    {
+        $user = $request->user();
+        $booking->loadMissing(['ride.driver', 'ride.originPoint', 'ride.destinationPoint', 'ride.vehicle', 'rider', 'pickupPoint']);
+        $ride = $booking->ride;
+
+        $isRider = $booking->rider_id === $user->id;
+        $isDriver = $ride && $ride->driver_id === $user->id;
+
+        if (!$isRider && !$isDriver) {
+            abort(403, 'You are not a participant in this booking.');
+        }
+
+        if (!$booking->isCompleted()) {
+            return redirect()->route('bookings.index')->with('error', 'Ratings can only be submitted after a trip is completed.');
+        }
+
+        $ratee = $isRider ? $ride->driver : $booking->rider;
+        if (!$ratee || $ratee->id === $user->id) {
+            abort(403, 'Invalid rating target.');
+        }
+
+        if ($booking->ratingBy($user)) {
+            return redirect()->route('bookings.index')->with('error', 'You have already submitted a rating for this completed trip.');
+        }
+
+        $ratee->loadMissing('paymentMethod');
+        $rateeCompletedTripsCount = $ratee->isDriver()
+            ? Booking::whereHas('ride', fn ($q) => $q->where('driver_id', $ratee->id))
+                ->where('status', 'completed')
+                ->count()
+            : Booking::where('rider_id', $ratee->id)
+                ->where('status', 'completed')
+                ->count();
+        $canViewPayment = $user->canViewPaymentDetailsOf($ratee);
+
+        return view('ratings.rate', compact(
+            'booking',
+            'user',
+            'ratee',
+            'isRider',
+            'isDriver',
+            'rateeCompletedTripsCount',
+            'canViewPayment'
+        ));
+    }
+
+    /**
      * Store a 1-5 star rating & short comment for a completed booking.
      */
     public function store(Request $request, Booking $booking, RatingFraudDetectionService $fraudService)
@@ -30,7 +80,7 @@ class RatingController extends Controller
 
         // Ratings are strictly linked to completed bookings only
         if (!$booking->isCompleted()) {
-            return back()->with('error', 'Ratings can only be submitted after a trip is completed.');
+            return redirect()->route('bookings.index')->with('error', 'Ratings can only be submitted after a trip is completed.');
         }
 
         $ratee = $isRider ? $ride->driver : $booking->rider;
@@ -40,7 +90,7 @@ class RatingController extends Controller
 
         // Prevent duplicate ratings for the same booking
         if ($booking->ratingBy($user)) {
-            return back()->with('error', 'You have already submitted a rating for this completed trip.');
+            return redirect()->route('bookings.index')->with('error', 'You have already submitted a rating for this completed trip.');
         }
 
         $validated = $request->validate([
@@ -89,7 +139,7 @@ class RatingController extends Controller
                 );
             }
 
-            return back()->with(
+            return redirect()->route('bookings.index')->with(
                 'warning',
                 'Your feedback was submitted and flagged for automated fraud review before appearing publicly.'
             );
@@ -102,7 +152,7 @@ class RatingController extends Controller
             $stars >= 4 ? 'success' : 'info'
         );
 
-        return back()->with('success', 'Thank you! Your rating and feedback have been published.');
+        return redirect()->route('bookings.index')->with('success', 'Thank you! Your rating and feedback have been published.');
     }
 
     /**

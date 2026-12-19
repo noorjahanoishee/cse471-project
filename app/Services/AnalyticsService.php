@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Models\Booking;
+use App\Models\Complaint;
 use App\Models\PickupPoint;
 use App\Models\Ride;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 class AnalyticsService
@@ -71,6 +73,10 @@ class AnalyticsService
             ->orderBy('month')
             ->get();
 
+        $mostReportedUsers = $this->mostReportedUsersQuery($startDate, $endDate, $area)
+            ->limit(10)
+            ->get();
+
         $areas = PickupPoint::select('area')->distinct()->orderBy('area')->pluck('area');
 
         return compact(
@@ -78,6 +84,7 @@ class AnalyticsService
             'popularPickupPoints',
             'peakHours',
             'newDriversPerMonth',
+            'mostReportedUsers',
             'areas'
         );
     }
@@ -105,6 +112,20 @@ class AnalyticsService
             ];
         }
 
+        if ($type === 'most_reported_users') {
+            $query = $this->mostReportedUsersQuery($startDate, $endDate, $area)->get();
+
+            return [
+                'headers' => ['Student ID', 'Reported User', 'Role', 'Complaint Count'],
+                'rows' => $query->map(fn (Complaint $complaint): array => [
+                    $complaint->reportedUser?->student_id ?? '',
+                    $complaint->reportedUser?->name ?? 'Unknown User',
+                    $complaint->reportedUser?->role ?? '',
+                    $complaint->complaint_count,
+                ])->toArray(),
+            ];
+        }
+
         $query = Ride::query()
             ->join('pickup_points', 'rides.origin_point_id', '=', 'pickup_points.id');
 
@@ -128,5 +149,20 @@ class AnalyticsService
             'headers' => ['Area', 'Total Rides'],
             'rows' => $rows->map(fn ($r) => [$r->area, $r->total])->toArray(),
         ];
+    }
+
+    private function mostReportedUsersQuery(?string $startDate, ?string $endDate, ?string $area): Builder
+    {
+        return Complaint::query()
+            ->select('reported_user_id', DB::raw('COUNT(*) as complaint_count'))
+            ->with('reportedUser:id,name,student_id,role')
+            ->when($startDate, fn ($query) => $query->whereDate('created_at', '>=', $startDate))
+            ->when($endDate, fn ($query) => $query->whereDate('created_at', '<=', $endDate))
+            ->when($area, fn ($query) => $query->whereHas(
+                'booking.ride.originPoint',
+                fn ($pointQuery) => $pointQuery->where('area', $area)
+            ))
+            ->groupBy('reported_user_id')
+            ->orderByDesc('complaint_count');
     }
 }
