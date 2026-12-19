@@ -17,9 +17,16 @@ class FareLedger extends Model
         'owed_to_user_id',
         'payment_status',
         'payment_method',
+        'payment_reference',
+        'sender_phone',
         'settled_by_user_id',
         'settled_at',
     ];
+
+    public function receiptNumber(): string
+    {
+        return 'BRS-' . str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
+    }
 
     protected function casts(): array
     {

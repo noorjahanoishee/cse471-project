@@ -20,6 +20,9 @@ class FareLedgerTest extends TestCase
     {
         [$driver, $rider, $ride, $booking] = $this->makeCompletedRideData();
 
+        $this->actingAs($driver)->post(route('rides.confirm', $ride))
+            ->assertSessionHas('success');
+
         $this->actingAs($driver)->post(route('rides.complete', $ride))
             ->assertSessionHas('success');
 
@@ -66,6 +69,106 @@ class FareLedgerTest extends TestCase
             'settled_by_user_id' => $rider->id,
         ]);
         $this->assertNotNull($entry->fresh()->settled_at);
+    }
+
+    public function test_only_booking_passenger_can_access_and_submit_dedicated_payment_page(): void
+    {
+        [$driver, $rider, $ride, $booking] = $this->makeCompletedRideData();
+        $this->actingAs($driver)->post(route('rides.confirm', $ride));
+        $this->actingAs($driver)->post(route('rides.complete', $ride));
+
+        $otherRider = $this->makeUser('rider');
+
+        $this->actingAs($driver)->get(route('bookings.pay', $booking))->assertForbidden();
+        $this->actingAs($driver)->post(route('bookings.pay.store', $booking), ['payment_method' => 'cash'])->assertForbidden();
+
+        $this->actingAs($otherRider)->get(route('bookings.pay', $booking))->assertForbidden();
+        $this->actingAs($otherRider)->post(route('bookings.pay.store', $booking), ['payment_method' => 'bkash'])->assertForbidden();
+
+        $this->actingAs($rider)->get(route('bookings.pay', $booking))
+            ->assertOk()
+            ->assertSee('Fare Payment')
+            ->assertSee('Confirm &amp; Pay', false);
+
+        $this->actingAs($rider)->post(route('bookings.pay.store', $booking), ['payment_method' => 'nagad'])
+            ->assertRedirect(route('bookings.receipt', $booking))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('fare_ledgers', [
+            'booking_id' => $booking->id,
+            'payment_status' => 'settled',
+            'payment_method' => 'nagad',
+            'settled_by_user_id' => $rider->id,
+        ]);
+    }
+
+    public function test_rider_can_pay_confirmed_active_booking_and_view_printable_receipt(): void
+    {
+        [$driver, $rider, $ride, $booking] = $this->makeCompletedRideData();
+
+        // Active confirmed booking (not yet completed) should show Pay Fare for Rider
+        $this->actingAs($rider)->get(route('bookings.index'))
+            ->assertOk()
+            ->assertSee('Unpaid / Due')
+            ->assertSee('Pay Fare')
+            ->assertSee(route('bookings.pay', $booking), false);
+
+        $this->actingAs($rider)->post(route('bookings.pay.store', $booking), [
+            'payment_method' => 'bkash',
+            'sender_phone' => '01711223344',
+            'payment_reference' => 'BKX998877',
+        ])
+            ->assertRedirect(route('bookings.receipt', $booking))
+            ->assertSessionHas('success');
+
+        $ledger = FareLedger::where('booking_id', $booking->id)->firstOrFail();
+
+        $this->actingAs($rider)->get(route('bookings.receipt', $booking))
+            ->assertOk()
+            ->assertSee('Payment Receipt')
+            ->assertSee($ledger->receiptNumber())
+            ->assertSee('PAID')
+            ->assertSee('bKash')
+            ->assertSee('BKX998877')
+            ->assertSee('Print Receipt');
+
+        // Bookings and Fare Ledger now show View Receipt
+        $this->actingAs($rider)->get(route('bookings.index'))
+            ->assertOk()
+            ->assertSee('View Receipt')
+            ->assertSee(route('bookings.receipt', $booking), false);
+
+        $this->actingAs($rider)->get(route('fare-ledger.index'))
+            ->assertOk()
+            ->assertSee('View Receipt')
+            ->assertSee(route('bookings.receipt', $booking), false);
+    }
+
+    public function test_driver_sees_receive_only_status_and_cash_on_hand_mark_received_button(): void
+    {
+        [$driver, $rider, $ride, $booking] = $this->makeCompletedRideData();
+        $driver->paymentMethod()->create(['method' => 'cash_on_hand', 'wallet_identifier' => null]);
+
+        $this->actingAs($driver)->post(route('rides.confirm', $ride));
+        $this->actingAs($driver)->post(route('rides.complete', $ride));
+
+        $this->actingAs($driver)->get(route('bookings.index'))
+            ->assertOk()
+            ->assertSee('Pending Payment')
+            ->assertSee('Mark as Received')
+            ->assertDontSee('Pay Fare')
+            ->assertDontSee('name="payment_method" id', false);
+
+        $this->actingAs($driver)->get(route('fare-ledger.index'))
+            ->assertOk()
+            ->assertSee('Mark as Received')
+            ->assertDontSee('<select name="payment_method"', false)
+            ->assertDontSee('Pay Fare');
+
+        $this->actingAs($rider)->get(route('bookings.index'))
+            ->assertOk()
+            ->assertSee('Pay Fare')
+            ->assertSee(route('bookings.pay', $booking), false);
     }
 
     private function makeCompletedRideData(): array

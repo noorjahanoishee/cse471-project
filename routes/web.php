@@ -5,6 +5,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\BookingPaymentController;
 use App\Http\Controllers\BuddyController;
 use App\Http\Controllers\CarpoolSquadController;
 use App\Http\Controllers\ComplaintController;
@@ -99,6 +100,9 @@ Route::middleware(['auth', 'account.active'])->group(function () {
     // Module 2 Feature 3 & 4: Bookings & Fare Ledger
     Route::get('/bookings', [BookingController::class, 'index'])->name('bookings.index');
     Route::patch('/bookings/{booking}/status', [BookingController::class, 'updateStatus'])->name('bookings.status');
+    Route::get('/bookings/{booking}/pay', [BookingPaymentController::class, 'create'])->name('bookings.pay');
+    Route::post('/bookings/{booking}/pay', [BookingPaymentController::class, 'store'])->name('bookings.pay.store');
+    Route::get('/bookings/{booking}/receipt', [BookingPaymentController::class, 'receipt'])->name('bookings.receipt');
     Route::get('/fare-ledger', [FareLedgerController::class, 'index'])->name('fare-ledger.index');
     Route::patch('/fare-ledger/{fareLedger}/settle', [FareLedgerController::class, 'settle'])->name('fare-ledger.settle');
 
@@ -108,6 +112,7 @@ Route::middleware(['auth', 'account.active'])->group(function () {
     Route::put('/trust-score/loyalty-preference', [TrustScoreController::class, 'updateLoyaltyPreference'])->name('trust.loyalty-preference');
 
     // Module 3 Feature 2: Rating & Feedback System
+    Route::get('/bookings/{booking}/rate', [RatingController::class, 'create'])->name('bookings.ratings.create');
     Route::post('/bookings/{booking}/ratings', [RatingController::class, 'store'])->name('bookings.ratings.store');
     Route::get('/users/{user}/ratings', [RatingController::class, 'showProfile'])->name('users.ratings');
 
@@ -124,6 +129,7 @@ Route::middleware(['auth', 'account.active'])->group(function () {
         Route::post('/rides', [RideController::class, 'store'])->name('rides.store');
         Route::get('/rides/{ride}/edit', [RideController::class, 'edit'])->name('rides.edit');
         Route::match(['put', 'patch'], '/rides/{ride}', [RideController::class, 'update'])->name('rides.update');
+        Route::post('/rides/{ride}/confirm', [RideController::class, 'confirm'])->name('rides.confirm');
         Route::post('/rides/{ride}/cancel', [RideController::class, 'cancel'])->name('rides.cancel');
         Route::post('/rides/{ride}/complete', [RideController::class, 'complete'])->name('rides.complete');
     });

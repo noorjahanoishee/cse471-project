@@ -139,6 +139,9 @@ class DashboardController extends Controller
         $areas = Area::orderBy('name')->get();
         $pickupPoints = PickupPoint::with('areaRecord')->orderBy('is_campus_gate')->orderBy('area')->get();
         $routeDistances = RouteDistance::with(['fromPoint', 'toPoint'])->orderBy('distance_km')->get();
+        $emergencyContacts = User::where('role', '!=', 'admin')
+            ->orderBy('name')
+            ->get();
 
         return view('dashboards.admin', compact(
             'pendingDrivers',
@@ -147,7 +150,8 @@ class DashboardController extends Controller
             'stats',
             'areas',
             'pickupPoints',
-            'routeDistances'
+            'routeDistances',
+            'emergencyContacts'
         ));
     }
 }

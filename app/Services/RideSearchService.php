@@ -19,10 +19,16 @@ class RideSearchService
         // Filter by pickup point (matches originPoint name, area, or landmark)
         if (!empty($filters['pickup_point'])) {
             $needle = '%' . strtolower(trim($filters['pickup_point'])) . '%';
-            $query->whereHas('originPoint', function (Builder $q) use ($needle) {
-                $q->whereRaw('LOWER(name) LIKE ?', [$needle])
-                  ->orWhereRaw('LOWER(area) LIKE ?', [$needle])
-                  ->orWhereRaw('LOWER(COALESCE(landmark, "")) LIKE ?', [$needle]);
+            $query->where(function (Builder $rideQuery) use ($needle) {
+                $rideQuery->whereHas('originPoint', function (Builder $pointQuery) use ($needle) {
+                    $pointQuery->whereRaw('LOWER(name) LIKE ?', [$needle])
+                        ->orWhereRaw('LOWER(area) LIKE ?', [$needle])
+                        ->orWhereRaw('LOWER(COALESCE(landmark, "")) LIKE ?', [$needle]);
+                })->orWhereHas('stops.pickupPoint', function (Builder $pointQuery) use ($needle) {
+                    $pointQuery->whereRaw('LOWER(name) LIKE ?', [$needle])
+                        ->orWhereRaw('LOWER(area) LIKE ?', [$needle])
+                        ->orWhereRaw('LOWER(COALESCE(landmark, "")) LIKE ?', [$needle]);
+                });
             });
         }
 
@@ -55,7 +61,10 @@ class RideSearchService
             });
         }
 
-        $rides = $query->orderBy('departure_time')->get();
+        $rides = $query
+            ->with('stops.pickupPoint')
+            ->orderBy('departure_time')
+            ->get();
 
         // Filter by departure time window (+/- 2 hours around requested time)
         if (!empty($filters['time'])) {
@@ -80,7 +89,7 @@ class RideSearchService
             $rides = $rides->filter(fn (Ride $ride) => $ride->driver_rating >= $minRating)->values();
         }
 
-        return $rides;
+        return $this->prioritizeTrustedDrivers($rides);
     }
 
     /**
@@ -88,9 +97,12 @@ class RideSearchService
      */
     public function getUpcomingRides(): Collection
     {
-        return Ride::upcomingAvailable()
-            ->orderBy('departure_time')
-            ->get();
+        return $this->prioritizeTrustedDrivers(
+            Ride::upcomingAvailable()
+                ->with('stops.pickupPoint')
+                ->orderBy('departure_time')
+                ->get()
+        );
     }
 
     /**
@@ -99,5 +111,24 @@ class RideSearchService
     public function getRideById(int $id): Ride
     {
         return Ride::with(['driver', 'originPoint', 'destinationPoint'])->findOrFail($id);
+    }
+
+    private function prioritizeTrustedDrivers(Collection $rides): Collection
+    {
+        return $rides->sort(function (Ride $firstRide, Ride $secondRide): int {
+            $verifiedComparison = (int) $secondRide->driver->isTrustedVerified()
+                <=> (int) $firstRide->driver->isTrustedVerified();
+            if ($verifiedComparison !== 0) {
+                return $verifiedComparison;
+            }
+
+            $trustScoreComparison = (float) $secondRide->driver->trust_score
+                <=> (float) $firstRide->driver->trust_score;
+            if ($trustScoreComparison !== 0) {
+                return $trustScoreComparison;
+            }
+
+            return $firstRide->departure_time->timestamp <=> $secondRide->departure_time->timestamp;
+        })->values();
     }
 }

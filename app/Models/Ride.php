@@ -28,6 +28,7 @@ class Ride extends Model
         'total_non_profit_cost',
         'vehicle_summary',
         'status',
+        'confirmed_at',
     ];
 
     protected function casts(): array
@@ -36,7 +37,13 @@ class Ride extends Model
             'departure_time' => 'datetime',
             'same_gender_only' => 'boolean',
             'schedule_date' => 'date',
+            'confirmed_at' => 'datetime',
         ];
+    }
+
+    public function isConfirmed(): bool
+    {
+        return $this->confirmed_at !== null;
     }
 
     public function driver()

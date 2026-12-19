@@ -33,6 +33,7 @@ class BookingController extends Controller
                 'rider.paymentMethod',
                 'pickupPoint',
                 'ratings',
+                'fareLedger',
             ])
                 ->whereHas('ride', fn ($q) => $q->where('driver_id', $user->id))
                 ->latest()
@@ -46,6 +47,7 @@ class BookingController extends Controller
                 'rider.paymentMethod',
                 'pickupPoint',
                 'ratings',
+                'fareLedger',
             ])
                 ->where('rider_id', $user->id)
                 ->latest()
